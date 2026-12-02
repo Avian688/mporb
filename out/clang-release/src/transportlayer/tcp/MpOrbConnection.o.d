@@ -1,5 +1,5 @@
 ../out/clang-release/src/transportlayer/tcp/MpOrbConnection.o: \
-  /Library/Developer/CommandLineTools/SDKs/MacOSX27.sdk/SDKSettings.json \
+  /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/SDKSettings.json \
   transportlayer/tcp/MpOrbConnection.cc \
   transportlayer/tcp/MpOrbConnection.h \
   transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/MpTcpConnection.h \
@@ -120,7 +120,7 @@
   transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/TcpOpenSubflowCommand_m.h \
   transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/../../common/DataSequenceNumberTag_m.h \
   transportlayer/tcp/MpOrbIntScheduler.h
-/Library/Developer/CommandLineTools/SDKs/MacOSX27.sdk/SDKSettings.json:
+/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/SDKSettings.json:
 transportlayer/tcp/MpOrbConnection.h:
 transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/MpTcpConnection.h:
 ../../inet4.5/src/inet/common/INETUtils.h:

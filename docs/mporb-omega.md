@@ -29,9 +29,10 @@ window. `omegaAdditionalIncrease` records the extra AI bytes presented to the
 parent at a commit.
 
 Omega uses the same [shuffle queues and budgets as Delta](mporb-delta.md#queue-placement).
-The `0.75` gate applies to the AI boost. An enabled queue can grant shuffle
-feedback whenever its hop becomes the PINT winner and prior-round measurements
-and budget are available. Equal `U` uses OrbCC's tighter `B/N` tie break.
+The selected queue grants shuffle feedback above `U = 0.75` when two or more
+distinct connections contributed to its previous round. Omega's sender-side
+AI boost remains eligible below `U = 0.75`. Equal `U` uses OrbCC's tighter
+`B/N` tie break for bottleneck selection.
 
 Run static regression with `python3 tests/check_omega_policy.py`. It checks the
 actual Omega method with a stubbed parent. It covers the `U = 0.75` boundary,

@@ -1,5 +1,5 @@
 ../out/clang-release/src/transportlayer/tcp/MpOrb.o: \
-  /Library/Developer/CommandLineTools/SDKs/MacOSX27.sdk/SDKSettings.json \
+  /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/SDKSettings.json \
   transportlayer/tcp/MpOrb.cc transportlayer/tcp/MpOrb.h \
   transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/MpTcp.h \
   ../../inet4.5/src/inet/transportlayer/tcp/TcpConnection.h \
@@ -120,7 +120,7 @@
   transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/SubflowConnection.h \
   transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/TcpOpenSubflowCommand_m.h \
   transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/../../common/DataSequenceNumberTag_m.h
-/Library/Developer/CommandLineTools/SDKs/MacOSX27.sdk/SDKSettings.json:
+/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/SDKSettings.json:
 transportlayer/tcp/MpOrb.h:
 transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/MpTcp.h:
 ../../inet4.5/src/inet/transportlayer/tcp/TcpConnection.h:

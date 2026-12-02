@@ -23,12 +23,14 @@ interval of duration T, each packet with payload L contributes:
     M += m
     R += m * X
 
-At the boundary, retain previous M and meanX = R / M, then reset the current
-accumulators. T defaults to the queue's avgRTT, sampled and frozen at each
-boundary; deltaShuffleInterval can override it. An idle interval expires the
-previous population. The first observation interval supplies no correction.
+At the boundary, retain previous M, meanX = R / M and whether at least two
+distinct connection IDs contributed. Sibling subflows count once. T defaults
+to the queue's avgRTT, sampled and frozen at each boundary. The
+`deltaShuffleInterval` parameter can override it. An idle interval expires the
+previous population. Measurement continues whenever shuffling is enabled.
 
-A participating selected bottleneck returns:
+A selected bottleneck grants shuffling when its reported `U` exceeds 0.75 and
+at least two connections contributed to its previous round. It returns:
 
     packetMass = m
     meanConnectionRate = previous meanX
@@ -44,7 +46,7 @@ round boundary.
 Each queue that becomes the current PINT winner can write feedback and debit
 its local budget. The sender accepts feedback whose hop ID matches the final
 winner, selected by highest `U` with OrbCC's tighter `B/N` tie break. A newly
-selected Delta queue with shuffling disabled clears earlier shuffle feedback.
+selected Delta queue clears earlier shuffle feedback before checking eligibility.
 
 ## Sender correction
 

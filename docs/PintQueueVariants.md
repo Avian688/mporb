@@ -5,9 +5,11 @@ measurements, utilisation/encoding, highest-U bottleneck selection and queueing
 delay. It contains no Delta counters, timer, parameters or signals.
 
 `mporb.queueing.queue.MpOrbDeltaQueue` extends the normal telemetry hook with
-aggregate packet-mass and connection-rate measurements. When a queue becomes
-the current PINT winner, it calculates a signed correction from the previous
-round's mean rate and caps it against the remaining budget for that sign.
+aggregate packet-mass and connection-rate measurements. The current PINT winner
+can grant a correction when its reported `U` exceeds 0.75 and at least two
+distinct connections contributed to the previous shuffle round. It computes the
+correction from that round's mean rate and caps it against its remaining budget
+for that sign.
 The queue encodes the grant in the rate allowance. `MpOrbDelta` and `MpOrbOmega`
 reconstruct and apply it at the sender. See [Delta's equations and queue
 placement](mporb-delta.md) for details.

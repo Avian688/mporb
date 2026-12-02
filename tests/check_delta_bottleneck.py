@@ -14,9 +14,12 @@ def body_at(s,start):
 start=base.index('if (!hasBottleneckRecord ||')
 condition=base[start+3:base.index('{',start)].strip()
 clear=body_at(queue,queue.index('if (selectedBottleneck)'))
-assign=body_at(queue,queue.index('if (selectedBottleneck)',queue.index('deltaShuffle.observe(')))
+start=queue.index('if (selectedBottleneck &&',queue.index('deltaShuffle.observe('))
+grant_condition=queue[start+3:queue.index('{',start)].strip()
+assign=body_at(queue,start)
 assign=assign[:assign.index('static const simsignal_t')]
 source=r'''
+#include <array>
 #include <cmath>
 #include <stdexcept>
 #include "DeltaShuffle.h"
@@ -26,6 +29,10 @@ struct Module {constexpr const Module* getParentModule()const{return this;} cons
 constexpr Module module{};
 constexpr const Module* getParentModule(){return &module;}
 struct Record {double u;constexpr double getPintUtilization()const{return u;}};
+struct IntTag {
+    std::array<Record,1> records;
+    const auto& getIntData() const { return records; }
+};
 struct Tag {
     double meanConnectionRate=0, rateAllowance=0, packetMass=0, connectionRate=20;
     int bottleneckId=-1;
@@ -34,11 +41,14 @@ struct Tag {
 '''
 source+='constexpr bool selected(bool hasBottleneckRecord,double decodedUtilization,double localFairShare,double currentFairShare,Record intData){return '+condition+';}\n'
 source+=f'''
-void apply(Tag& t, delta::LinkShuffle& deltaShuffle, bool chosen, bool enabled, double mass) {{
+void apply(Tag& t, delta::LinkShuffle& deltaShuffle, bool selectedBottleneck, bool enabled,
+           double mass, double u = .8) {{
     auto tag = &t;
+    const IntTag pint{{{{Record{{u}}}}}};
+    const auto *intTag = &pint;
     const double deltaShuffleFraction = .05, bandwidthBytesPerSecond = 100;
-    if (chosen) {{{clear}}}
-    if (enabled && chosen) {{{assign}}}
+    if (selectedBottleneck) {{{clear}}}
+    if (enabled && {grant_condition}) {{{assign}}}
 }}
 '''
 source+=r'''
@@ -46,8 +56,16 @@ bool checks(){
  Tag t;
  delta::LinkShuffle link;
  link.beginRound(0,5);
- link.observe(2,40);
+ link.observe(1,30,7);
+ link.observe(1,50,7);
  link.beginRound(1,5);
+ apply(t,link,true,true,1,.99);
+ if(t.hops!=0 || link.remainingPositiveRate!=5)return false;
+ link.observe(1,30,7);
+ link.observe(1,50,8);
+ link.beginRound(2,5);
+ apply(t,link,true,true,1,.75);
+ if(t.hops!=0 || link.remainingPositiveRate!=5)return false;
  if(!selected(false,.2,100,0,{0}))return false;
  apply(t,link,true,true,1);
  if(t.hops!=1 || t.packetMass!=1 || t.meanConnectionRate!=40 || t.rateAllowance!=2.5 || t.bottleneckId!=7)return false;
@@ -66,7 +84,10 @@ bool checks(){
  apply(t,link,true,true,1);
  if(t.rateAllowance!=0)return false;
  apply(t,link,true,false,4);
- return t.hops==0 && t.packetMass==0 && t.rateAllowance==0 && t.meanConnectionRate==0;
+ if(t.hops!=0 || t.packetMass!=0 || t.rateAllowance!=0 || t.meanConnectionRate!=0)return false;
+ link.observe(2,30,8);
+ link.beginRound(3,5);
+ return !link.previousRoundShared && link.previousMeanRate==30;
 }
 int main(){return checks() ? 0 : 1;}
 '''

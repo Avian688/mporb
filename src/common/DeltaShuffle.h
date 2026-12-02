@@ -10,19 +10,27 @@ struct LinkShuffle {
     double mass = 0, rateMass = 0;
     double previousMass = 0, previousMeanRate = 0;
     double remainingPositiveRate = 0, remainingNegativeRate = 0;
+    uint64_t firstConnectionId = 0;
+    bool multipleConnections = false, previousRoundShared = false;
 
     constexpr void beginRound(int64_t nextEpoch, double rateBudget) {
         if (nextEpoch != epoch) {
             const bool adjacent = nextEpoch == epoch + 1 && mass > 0;
             previousMass = adjacent ? mass : 0;
             previousMeanRate = adjacent ? rateMass / mass : 0;
+            previousRoundShared = adjacent && multipleConnections;
             mass = rateMass = 0;
+            multipleConnections = false;
             remainingPositiveRate = remainingNegativeRate = rateBudget;
             epoch = nextEpoch;
         }
     }
 
-    constexpr void observe(double packetMass, double connectionRate) {
+    constexpr void observe(double packetMass, double connectionRate, uint64_t connectionId) {
+        if (mass == 0)
+            firstConnectionId = connectionId;
+        else if (connectionId != firstConnectionId)
+            multipleConnections = true;
         mass += packetMass;
         rateMass += packetMass * connectionRate;
     }

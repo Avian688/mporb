@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 #include "MpOrbDeltaQueue.h"
 #include "../../common/DeltaShuffleTag.h"
+#include "../../../../orbtcp/src/common/IntTag_m.h"
 #include <algorithm>
 #include <cmath>
 namespace inet {
@@ -73,6 +74,9 @@ void MpOrbDeltaQueue::processTelemetryExtension(const Ptr<tcp::TcpHeader>& tcpHe
     }
     if (deltaShuffleFraction <= 0)
         return;
+    const auto intTag = tcpHeader->findTag<IntTag>();
+    if (!intTag)
+        return;
     if (!deltaShuffleTimer->isScheduled())
         startDeltaShuffleRound();
     if (!std::isfinite(tag->subflowRate) || tag->subflowRate < 0 ||
@@ -84,8 +88,10 @@ void MpOrbDeltaQueue::processTelemetryExtension(const Ptr<tcp::TcpHeader>& tcpHe
     const double nominalRate = tag->useConnectionRateForMass ? tag->connectionRate : tag->subflowRate;
     const double mass = tcpPayloadBytes /
             (std::max(nominalRate, deltaRateFloor) * deltaInterval.dbl());
-    deltaShuffle.observe(mass, tag->connectionRate);
-    if (selectedBottleneck) {
+    deltaShuffle.observe(mass, tag->connectionRate, intTag->getConnId());
+    // The PINT winner just wrote its local U into this record.
+    if (selectedBottleneck && deltaShuffle.previousRoundShared &&
+            intTag->getIntData().front().getPintUtilization() > 0.75) {
         tag->packetMass = mass;
         tag->meanConnectionRate = deltaShuffle.previousMeanRate;
         tag->rateAllowance = deltaShuffle.previousMass > 0 ?

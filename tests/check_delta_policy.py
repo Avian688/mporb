@@ -18,7 +18,7 @@ constexpr bool rounds(){
  LinkShuffle link;
  link.beginRound(0,6);
  for(double X : {20.,40.,60.}){
-  link.observe(1,X);
+  link.observe(1,X,7);
  }
  link.beginRound(1,6);
  if(!near(link.previousMeanRate,40) || link.previousMass!=3)return false;
