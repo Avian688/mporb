@@ -7,12 +7,19 @@ namespace inet { namespace tcp {
 // Alpha AI/MD plus a total-connection-rate fairness correction.
 class MpOrbDelta : public MpOrbSemiCoupledAlpha {
   protected:
-    unsigned long long nextSerial = 0, lastShuffleSerial = 0;
+    uint32_t nextSerial = 0, lastShuffleSerial = 0;
+    bool hasShuffleSerial = false;
     double pendingShuffleBytes = 0; // accumulated since the last committed window
   public:
-    virtual void stampTelemetry(DeltaShuffleTag& tag);
+    virtual void stampTelemetry(DeltaShuffleTag& tag, IntMetaData& sample);
     virtual double measureInflight(const IntDataVec& data) override;
     virtual uint32_t computeWnd(double u, bool updateWc) override;
+};
+
+// Independent OrbCC additive increase with Delta's connection-level shuffling.
+class MpOrbDeltaNoAlpha : public MpOrbDelta {
+  protected:
+    void adjustAdditiveIncrease() override;
 };
 } }
 #endif

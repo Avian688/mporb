@@ -45,7 +45,7 @@ const char *MpOrbSubflowConnection::getSubflowAlgorithmClass() const
 
 void MpOrbSubflowConnection::pushIntContext(const Ptr<const TcpHeader>& tcpHeader)
 {
-    deltaContextStack.push_back(tcpHeader != nullptr ? tcpHeader->findTag<DeltaShuffleTag>() : nullptr);
+    deltaDataContextStack.push_back(tcpHeader != nullptr && tcpHeader->findTag<DeltaShuffleTag>());
     if (tcpHeader != nullptr && tcpHeader->findTag<IntTag>())
         intDataContextStack.push_back(tcpHeader->getTag<IntTag>()->getIntData());
     else
@@ -54,8 +54,8 @@ void MpOrbSubflowConnection::pushIntContext(const Ptr<const TcpHeader>& tcpHeade
 
 void MpOrbSubflowConnection::popIntContext()
 {
-    if (!deltaContextStack.empty())
-        deltaContextStack.pop_back();
+    if (!deltaDataContextStack.empty())
+        deltaDataContextStack.pop_back();
     if (!intDataContextStack.empty())
         intDataContextStack.pop_back();
 }
@@ -68,9 +68,10 @@ IntDataVec MpOrbSubflowConnection::getCurrentIntData() const
     return intDataContextStack.back();
 }
 
-Ptr<const DeltaShuffleTag> MpOrbSubflowConnection::getCurrentDeltaShuffle() const
+bool MpOrbSubflowConnection::isDeltaGrantEcho() const
 {
-    return deltaContextStack.empty() ? nullptr : deltaContextStack.back();
+    // The rate tag is present only on forward data, including data with an ACK bit.
+    return !deltaDataContextStack.empty() && !deltaDataContextStack.back();
 }
 
 
@@ -194,13 +195,6 @@ bool MpOrbSubflowConnection::getSchedulerForwardDelay(simtime_t& delay) const
 
 void MpOrbSubflowConnection::sendToIP(Packet *tcpSegment, const Ptr<TcpHeader>& tcpHeader)
 {
-    if (tcpSegment != nullptr && tcpHeader != nullptr && tcpSegment->getByteLength() > 0) {
-        if (auto *delta = dynamic_cast<MpOrbDelta *>(tcpAlgorithm)) {
-            tcpHeader->addTagIfAbsent<DeltaShuffleTag>(); // Detach COW tags first.
-            delta->stampTelemetry(*tcpHeader->addTagIfAbsent<DeltaShuffleTag>());
-        }
-    }
-
     if (tcpSegment != nullptr && tcpHeader != nullptr && tcpSegment->getByteLength() > 0 && !tcpHeader->findTag<IntTag>()) {
         auto *orbAlg = dynamic_cast<OrbtcpFamily *>(tcpAlgorithm);
         if (orbAlg != nullptr) {
@@ -223,6 +217,18 @@ void MpOrbSubflowConnection::sendToIP(Packet *tcpSegment, const Ptr<TcpHeader>& 
             if (tcpHeader->getFinBit())
                 endSeqNo++;
             intTag->setRetrans(rexmitQueue != nullptr && rexmitQueue->isRetransmitted(endSeqNo));
+        }
+    }
+
+    if (tcpSegment != nullptr && tcpHeader != nullptr && tcpSegment->getByteLength() > 0) {
+        if (auto *delta = dynamic_cast<MpOrbDelta *>(tcpAlgorithm)) {
+            tcpHeader->addTagIfAbsent<IntTag>(); // Reacquire the attached region tags after COW.
+            auto intTag = tcpHeader->addTagIfAbsent<IntTag>();
+            auto& samples = intTag->getIntDataForUpdate();
+            if (samples.empty())
+                samples.emplace_back();
+            tcpHeader->addTagIfAbsent<DeltaShuffleTag>();
+            delta->stampTelemetry(*tcpHeader->addTagIfAbsent<DeltaShuffleTag>(), samples.front());
         }
     }
 
@@ -251,11 +257,6 @@ void MpOrbSubflowConnection::sendIntAck(const IntDataVec& intData)
     auto intTag = tcpHeader->addTagIfAbsent<IntTag>();
     for (const auto& item : intData)
         intTag->getIntDataForUpdate().push_back(item);
-    if (auto shuffle = getCurrentDeltaShuffle()) {
-        auto echoedShuffle = tcpHeader->addTagIfAbsent<DeltaShuffleTag>();
-        *echoedShuffle = *shuffle;
-        echoedShuffle->echoed = true;
-    }
 
     if (auto *orbAlgorithm = dynamic_cast<OrbtcpFamily *>(tcpAlgorithm)) {
         if (orbAlgorithm->usesPintTelemetry() && tcpMain->par("pintSeparateQueueingDelay").boolValue()) {

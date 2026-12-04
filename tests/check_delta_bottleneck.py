@@ -13,39 +13,31 @@ def body_at(s,start):
  return s[opening+1:i-1]
 start=base.index('if (!hasBottleneckRecord ||')
 condition=base[start+3:base.index('{',start)].strip()
-clear=body_at(queue,queue.index('if (selectedBottleneck)'))
+clear=next(line.strip() for line in body_at(base,start).splitlines()
+           if 'setPintShuffleGrantCode' in line)
 start=queue.index('if (selectedBottleneck &&',queue.index('deltaShuffle.observe('))
 grant_condition=queue[start+3:queue.index('{',start)].strip()
 assign=body_at(queue,start)
-assign=assign[:assign.index('static const simsignal_t')]
+assign=assign[:assign.index('const double effectiveAllowance')]
 source=r'''
-#include <array>
 #include <cmath>
 #include <stdexcept>
 #include "DeltaShuffle.h"
 using cRuntimeError = std::runtime_error;
 namespace delta = inet::delta;
-struct Module {constexpr const Module* getParentModule()const{return this;} constexpr int getId()const{return 7;}};
-constexpr Module module{};
-constexpr const Module* getParentModule(){return &module;}
-struct Record {double u;constexpr double getPintUtilization()const{return u;}};
-struct IntTag {
-    std::array<Record,1> records;
-    const auto& getIntData() const { return records; }
-};
-struct Tag {
-    double meanConnectionRate=0, rateAllowance=0, packetMass=0, connectionRate=20;
-    int bottleneckId=-1;
-    unsigned hops=0;
+struct Record {
+    double u=0;
+    uint16_t grant=0;
+    constexpr double getPintUtilization()const{return u;}
+    void setPintShuffleGrantCode(uint16_t code){grant=code;}
 };
 '''
 source+='constexpr bool selected(bool hasBottleneckRecord,double decodedUtilization,double localFairShare,double currentFairShare,Record intData){return '+condition+';}\n'
 source+=f'''
-void apply(Tag& t, delta::LinkShuffle& deltaShuffle, bool selectedBottleneck, bool enabled,
-           double mass, double u = .8) {{
-    auto tag = &t;
-    const IntTag pint{{{{Record{{u}}}}}};
-    const auto *intTag = &pint;
+void apply(Record& sample, delta::LinkShuffle& deltaShuffle, bool selectedBottleneck, bool enabled,
+           double mass, double u = .8, double connectionRate = 20) {{
+    sample.u=u;
+    auto& intData=sample;
     const double deltaShuffleFraction = .05, bandwidthBytesPerSecond = 100;
     if (selectedBottleneck) {{{clear}}}
     if (enabled && {grant_condition}) {{{assign}}}
@@ -53,49 +45,48 @@ void apply(Tag& t, delta::LinkShuffle& deltaShuffle, bool selectedBottleneck, bo
 '''
 source+=r'''
 bool checks(){
- Tag t;
+ Record t;
  delta::LinkShuffle link;
  link.beginRound(0,5);
  link.observe(1,30,7);
  link.observe(1,50,7);
  link.beginRound(1,5);
  apply(t,link,true,true,1,.99);
- if(t.hops!=0 || link.remainingPositiveRate!=5)return false;
+ if(t.grant!=0 || link.remainingPositiveRate!=5)return false;
  link.observe(1,30,7);
  link.observe(1,50,8);
  link.beginRound(2,5);
  apply(t,link,true,true,1,.75);
- if(t.hops!=0 || link.remainingPositiveRate!=5)return false;
+ if(t.grant!=0 || link.remainingPositiveRate!=5)return false;
  if(!selected(false,.2,100,0,{0}))return false;
  apply(t,link,true,true,1);
- if(t.hops!=1 || t.packetMass!=1 || t.meanConnectionRate!=40 || t.rateAllowance!=2.5 || t.bottleneckId!=7)return false;
+ if(delta::decodeGrant(t.grant)!=1.25 || link.remainingPositiveRate!=3.75)return false;
  if(selected(true,.1,10,100,{.2}))return false;
  apply(t,link,false,true,2);
- if(t.packetMass!=1)return false;
+ if(delta::decodeGrant(t.grant)!=1.25)return false;
  if(!selected(true,.8,100,100,{.2}))return false;
  apply(t,link,true,true,6);
- if(t.packetMass!=6 || t.hops!=1 || t.rateAllowance!=1.25)return false;
+ if(delta::decodeGrant(t.grant)!=3.75)return false;
  if(!selected(true,.8,50,100,{.8}) || selected(true,.8,200,100,{.8}))return false;
  apply(t,link,true,true,1);
- if(t.rateAllowance!=0)return false;
- t.connectionRate=80;
- apply(t,link,true,true,4);
- if(delta::rateCorrection(t.packetMass,t.rateAllowance,t.connectionRate,t.meanConnectionRate)!=-5)return false;
- apply(t,link,true,true,1);
- if(t.rateAllowance!=0)return false;
+ if(t.grant!=delta::GRANT_SIGN)return false;
+ apply(t,link,true,true,4,.8,80);
+ if(delta::decodeGrant(t.grant)!=-5)return false;
+ apply(t,link,true,true,1,.8,80);
+ if(t.grant!=delta::GRANT_SIGN)return false;
+ // A plain PINT winner clears even a valid zero grant from an earlier winner.
  apply(t,link,true,false,4);
- if(t.hops!=0 || t.packetMass!=0 || t.rateAllowance!=0 || t.meanConnectionRate!=0)return false;
+ if(t.grant!=0)return false;
  link.observe(2,30,8);
  link.beginRound(3,5);
  return !link.previousRoundShared && link.previousMeanRate==30;
 }
 int main(){return checks() ? 0 : 1;}
 '''
-# A later ordinary PintQueue can win without touching the Delta tag: the sender
-# must reject that tag by comparing its origin with the final INT hop.
+# The shared winner record now binds the grant to the final PINT winner.
 sender=(root/'src/transportlayer/tcp/flavours/MpOrbDelta.cc').read_text()
-assert 'tag->bottleneckId == data.front().getHopId()' in sender
-assert 'tag->serial > lastShuffleSerial' in sender
+assert 'isDeltaGrantEcho()' in sender
+assert 'delta::isNewerSerial(data.front().getPintShuffleSerial(), lastShuffleSerial)' in sender
 with tempfile.TemporaryDirectory(prefix='delta-bottleneck-check-') as tmp:
  p=Path(tmp)/'check.cc';p.write_text(source)
  executable=p.with_suffix('')

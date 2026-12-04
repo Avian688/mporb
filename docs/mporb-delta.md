@@ -11,8 +11,9 @@ transport startup and disables the PINT initial phase.
 Each data packet carries nominal subflow rate x = cwnd / srtt and total
 connection rate X (sum over active, non-stale Delta-derived subflows), in
 payload bytes/s. Before an RTT sample, rate estimation uses 20 ms. X is at
-least the transmitting subflow's rate. A per-subflow serial identifies fresh
-feedback; it is incremented for each stamp, not for each switch interval.
+least the transmitting subflow's rate. Both rates use 16-bit codes and are
+carried on data packets only. A 32-bit per-subflow serial increments at each
+transmission. The sender uses wrap-aware ordering to identify fresh feedback.
 
 ## Switch measurement
 
@@ -30,30 +31,35 @@ to the queue's avgRTT, sampled and frozen at each boundary. The
 previous population. Measurement continues whenever shuffling is enabled.
 
 A selected bottleneck grants shuffling when its reported `U` exceeds 0.75 and
-at least two connections contributed to its previous round. It returns:
+at least two connections contributed to its previous round. It computes the
+request locally.
 
-    packetMass = m
-    meanConnectionRate = previous meanX
     rateAllowance = beta * B / previous M
+    requested = m * rateAllowance * (1 - X / previous meanX)
 
 B is link capacity in bytes/s; beta = deltaShuffleFraction defaults to 0.05.
 Each round starts with separate positive and negative feedback budgets of
-beta * B, using the link capacity at the round boundary. The queue computes
-the packet's correction, limits it to the remaining budget for that sign,
-and debits the grant. If capped, it scales the packet's rateAllowance so the
-sender reconstructs the granted correction. Unused budget expires at the
-round boundary.
-Each queue that becomes the current PINT winner can write feedback and debit
-its local budget. The sender accepts feedback whose hop ID matches the final
-winner, selected by highest `U` with OrbCC's tighter `B/N` tie break. A newly
-selected Delta queue clears earlier shuffle feedback before checking eligibility.
+beta * B, using the link capacity at the round boundary. The queue caps the
+request at the remaining budget for that sign, encodes a signed 16-bit grant
+toward zero, and debits its decoded magnitude. Unused budget expires at the
+round boundary. The mass, mean and allowance stay local to the queue.
+
+Every newly selected PINT winner clears the grant in the shared bottleneck
+record. An eligible Delta winner writes its grant into that same record.
+An ordinary PINT winner therefore clears earlier Delta feedback as well.
+OrbCC's highest-`U` selection and tighter-`B/N` tie break are unchanged.
 
 ## Sender correction
 
-On fresh echoed feedback from the final selected bottleneck:
+An INT ACK echoes the selected record's grant code and serial. Code
+`0x0000` means no grant. Code `0x8000` means a valid zero grant and advances
+the freshness check. The other codes carry one sign bit, six exponent bits
+and nine fraction bits. The two advertised rates use the same magnitude
+encoding without the sign. These codes are simulator metadata and do not
+change packet lengths.
 
-    delta_x = m * rateAllowance * (1 - X / meanX)
-    pending_window += delta_x * srtt
+On fresh echoed feedback the sender accumulates
+`pending_window += decoded_grant * srtt`.
 
 Below-average total connection rate gives positive correction; above-average
 rate gives negative correction. These are proportional corrections, not a fixed
@@ -62,10 +68,10 @@ Alpha's result, clamps the window to [MSS, UINT32_MAX], updates prevWnd, and
 consumes the adjustment. Fractional bytes remain for later rounding. Fast ACK
 updates still run Alpha, without repeatedly spending the pending correction.
 
-With a stationary interval population, uncapped mass-weighted corrections sum
-to zero. The two budgets can spend different amounts. Previous-interval
-feedback, changing load, feedback loss/reordering and window clipping also
-prevent exact instantaneous conservation.
+With a stationary interval population, uncapped mass-weighted requests sum
+to zero. The signed budgets, encoding, previous-interval feedback, changing
+load, feedback loss or reordering, and window clipping can all change the
+net correction.
 The correction compares nominal cwnd/RTT rates, not measured application goodput.
 
 Signals include mpOrbDeltaSubflowRate, mpOrbDeltaConnectionRate,
@@ -76,7 +82,7 @@ mpOrbDeltaMeanConnectionRate, mpOrbDeltaRateAllowance, mpOrbDeltaRoundInterval.
 
 Use `MpOrbDeltaQueue` on links that should supply shuffle feedback. The default
 `deltaShuffleFraction` is `0.05`. Set it to `0` to keep PINT telemetry and
-disable shuffling on that queue. The four numbered experiments enable shuffling
-on their forward bottlenecks. ExperimentLeo and ExperimentWorkload configure
+disable shuffling on that queue. The evaluation experiments enable shuffling
+on their forward bottlenecks for Delta-derived controllers. ExperimentLeo and ExperimentWorkload configure
 Omega's shuffle queues on satellite, ground-station and user-terminal PPP
 interfaces, so a terminal access link can also supply feedback.

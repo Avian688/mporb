@@ -8,43 +8,51 @@
 #include <limits>
 namespace inet { namespace tcp {
 Register_Class(MpOrbDelta);
+Register_Class(MpOrbDeltaNoAlpha);
 
-void MpOrbDelta::stampTelemetry(DeltaShuffleTag& tag)
+void MpOrbDeltaNoAlpha::adjustAdditiveIncrease()
+{
+    // Keep the per-subflow increase from OrbCC and report it faithfully in traces.
+    if (windowUpdate && state) {
+        windowUpdate->pintIncrease = state->additiveIncrease;
+        windowUpdate->alphaIncrease = state->additiveIncrease;
+    }
+}
+
+void MpOrbDelta::stampTelemetry(DeltaShuffleTag& tag, IntMetaData& sample)
 {
     tag = DeltaShuffleTag();
-    tag.serial = ++nextSerial;
+    sample.setPintShuffleSerial(++nextSerial);
+    sample.setPintShuffleGrantCode(0);
     auto rate = [](const OrbtcpStateVariables *s) {
         // Nominal cwnd/RTT rate, not a measured delivery rate. Bootstrap before RTT.
         return s->snd_cwnd / (s->srtt > SIMTIME_ZERO ? s->srtt.dbl() : 0.02);
     };
-    tag.subflowRate = rate(state);
+    const double subflowRate = rate(state);
+    double connectionRate = 0;
     if (auto *meta = check_and_cast<MpOrbSubflowConnection *>(conn)->getMetaConnection()) {
         for (auto *sf : meta->getSubflows()) {
             if (dynamic_cast<MpOrbDelta *>(sf->getTcpAlgorithm()) &&
                     sf->isTransportActiveForScheduler() && !sf->isSchedulerStale())
-                tag.connectionRate += rate(static_cast<const OrbtcpStateVariables *>(sf->getState()));
+                connectionRate += rate(static_cast<const OrbtcpStateVariables *>(sf->getState()));
         }
     }
-    tag.connectionRate = std::max(tag.subflowRate, tag.connectionRate);
+    tag.subflowRateCode = delta::encodeRate(subflowRate);
+    tag.connectionRateCode = delta::encodeRate(std::max(subflowRate, connectionRate));
     static const simsignal_t xSignal = cComponent::registerSignal("mpOrbDeltaSubflowRate");
     static const simsignal_t totalSignal = cComponent::registerSignal("mpOrbDeltaConnectionRate");
-    conn->emit(xSignal, 8 * tag.subflowRate);
-    conn->emit(totalSignal, 8 * tag.connectionRate);
+    conn->emit(xSignal, 8 * delta::decodeRate(tag.subflowRateCode));
+    conn->emit(totalSignal, 8 * delta::decodeRate(tag.connectionRateCode));
 }
 
 double MpOrbDelta::measureInflight(const IntDataVec& data)
 {
-    auto tag = check_and_cast<MpOrbSubflowConnection *>(conn)->getCurrentDeltaShuffle();
-    if (tag && tag->echoed &&
-            tag->hops > 0 && !data.empty() &&
-            tag->bottleneckId == data.front().getHopId() && tag->serial > lastShuffleSerial) {
-        lastShuffleSerial = tag->serial;
-        // All rates are payload bytes/s. Use the packet's send-time X and the
-        // chosen bottleneck's PREVIOUS interval mean. No inverse-need gain.
-        const double correction = delta::rateCorrection(tag->packetMass,
-                tag->rateAllowance, tag->connectionRate, tag->meanConnectionRate);
-        if (!std::isfinite(correction))
-            throw cRuntimeError("Invalid Delta fairness feedback");
+    if (!data.empty() && data.front().getPintShuffleGrantCode() != 0 &&
+            check_and_cast<MpOrbSubflowConnection *>(conn)->isDeltaGrantEcho() &&
+            (!hasShuffleSerial || delta::isNewerSerial(data.front().getPintShuffleSerial(), lastShuffleSerial))) {
+        lastShuffleSerial = data.front().getPintShuffleSerial();
+        hasShuffleSerial = true;
+        const double correction = delta::decodeGrant(data.front().getPintShuffleGrantCode());
         if (state->srtt > SIMTIME_ZERO)
             pendingShuffleBytes += correction * state->srtt.dbl();
         static const simsignal_t correctionSignal = cComponent::registerSignal("mpOrbDeltaCorrection");

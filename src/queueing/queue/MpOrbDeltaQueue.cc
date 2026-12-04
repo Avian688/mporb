@@ -58,57 +58,45 @@ void MpOrbDeltaQueue::handleMessage(cMessage *message)
         PintQueue::handleMessage(message);
 }
 void MpOrbDeltaQueue::processTelemetryExtension(const Ptr<tcp::TcpHeader>& tcpHeader,
-        uint64_t tcpPayloadBytes, double bandwidthBytesPerSecond, bool selectedBottleneck)
+        IntTag& intTag, uint64_t tcpPayloadBytes, double bandwidthBytesPerSecond, bool selectedBottleneck)
 {
-    if (tcpPayloadBytes == 0 || !tcpHeader->findTag<DeltaShuffleTag>())
-        return;
-    tcpHeader->addTagIfAbsent<DeltaShuffleTag>(); // Detach COW region tags.
-    auto tag = tcpHeader->addTagIfAbsent<DeltaShuffleTag>();
-    if (tag->echoed)
-        return;
-    if (selectedBottleneck) {
-        // A new winner replaces earlier feedback, even if shuffle is disabled here.
-        tag->hops = 0;
-        tag->bottleneckId = getParentModule()->getParentModule()->getId();
-        tag->meanConnectionRate = tag->rateAllowance = tag->packetMass = 0;
-    }
     if (deltaShuffleFraction <= 0)
         return;
-    const auto intTag = tcpHeader->findTag<IntTag>();
-    if (!intTag)
+    const auto rates = tcpHeader->findTag<DeltaShuffleTag>();
+    if (!rates)
         return;
     if (!deltaShuffleTimer->isScheduled())
         startDeltaShuffleRound();
-    if (!std::isfinite(tag->subflowRate) || tag->subflowRate < 0 ||
-            !std::isfinite(tag->connectionRate) || tag->connectionRate < tag->subflowRate)
+    if (rates->connectionRateCode < rates->subflowRateCode ||
+            rates->connectionRateCode > delta::MAGNITUDE_MASK)
         throw cRuntimeError("Invalid Delta sender rate telemetry");
 
     // The alternative counts the fraction of the connection's traffic seen
     // here, so sibling subflows sharing this link do not each get a full vote.
-    const double nominalRate = tag->useConnectionRateForMass ? tag->connectionRate : tag->subflowRate;
+    const double connectionRate = delta::decodeRate(rates->connectionRateCode);
+    const double nominalRate = rates->useConnectionRateForMass ?
+            connectionRate : delta::decodeRate(rates->subflowRateCode);
     const double mass = tcpPayloadBytes /
             (std::max(nominalRate, deltaRateFloor) * deltaInterval.dbl());
-    deltaShuffle.observe(mass, tag->connectionRate, intTag->getConnId());
-    // The PINT winner just wrote its local U into this record.
+    deltaShuffle.observe(mass, connectionRate, intTag.getConnId());
+    // The PINT winner just wrote its local U and cleared the old grant.
+    auto& sample = intTag.getIntDataForUpdate().front();
     if (selectedBottleneck && deltaShuffle.previousRoundShared &&
-            intTag->getIntData().front().getPintUtilization() > 0.75) {
-        tag->packetMass = mass;
-        tag->meanConnectionRate = deltaShuffle.previousMeanRate;
-        tag->rateAllowance = deltaShuffle.previousMass > 0 ?
+            sample.getPintUtilization() > 0.75) {
+        const double meanRate = deltaShuffle.previousMeanRate;
+        const double allowance = deltaShuffle.previousMass > 0 ?
                 deltaShuffleFraction * bandwidthBytesPerSecond / deltaShuffle.previousMass : 0;
-        const double correction = delta::rateCorrection(mass, tag->rateAllowance,
-                tag->connectionRate, tag->meanConnectionRate);
+        const double correction = delta::rateCorrection(mass, allowance, connectionRate, meanRate);
         if (!std::isfinite(correction))
             throw cRuntimeError("Invalid Delta fairness feedback");
-        const double granted = deltaShuffle.grantCorrection(correction);
-        // Encode the grant in the existing allowance so the sender uses the same formula.
-        if (granted != correction)
-            tag->rateAllowance *= granted / correction;
-        tag->hops = 1;
+        const uint16_t grant = deltaShuffle.grantCorrection(correction);
+        sample.setPintShuffleGrantCode(grant);
+        const double effectiveAllowance = correction != 0 ?
+                allowance * (delta::decodeGrant(grant) / correction) : allowance;
         static const simsignal_t meanSignal = registerSignal("mpOrbDeltaMeanConnectionRate");
         static const simsignal_t allowanceSignal = registerSignal("mpOrbDeltaRateAllowance");
-        cSimpleModule::emit(meanSignal, 8 * tag->meanConnectionRate);
-        cSimpleModule::emit(allowanceSignal, 8 * tag->rateAllowance);
+        cSimpleModule::emit(meanSignal, 8 * meanRate);
+        cSimpleModule::emit(allowanceSignal, 8 * effectiveAllowance);
     }
 }
 } }

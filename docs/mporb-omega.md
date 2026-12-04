@@ -28,11 +28,27 @@ ordinary OrbCC pacing are inherited. The growth gate can restrict the resulting
 window. `omegaAdditionalIncrease` records the extra AI bytes presented to the
 parent at a commit.
 
-Omega uses the same [shuffle queues and budgets as Delta](mporb-delta.md#queue-placement).
-The selected queue grants shuffle feedback above `U = 0.75` when two or more
-distinct connections contributed to its previous round. Omega's sender-side
-AI boost remains eligible below `U = 0.75`. Equal `U` uses OrbCC's tighter
-`B/N` tie break for bottleneck selection.
+## Inherited shuffle feedback
+
+Omega sends the same two 16-bit nominal rate codes as Delta, one for the
+subflow and one for the parent connection. The PINT bottleneck record carries
+a signed 16-bit shuffle grant and a 32-bit transmission serial. The receiver
+echoes that record. The sender checks serial freshness, converts the grant
+to window bytes using sRTT and accumulates it for the next RTT commit.
+
+Every new PINT winner clears the earlier grant, including a plain `PintQueue`.
+A winner with shuffling enabled can write a new grant when its reported
+`U > 0.75` and at least two distinct connections contributed to its previous
+round. Each queue has separate positive and negative budgets, each defaulting
+to 5% of link capacity per round. It rounds the grant toward zero and debits
+the encoded amount. The queue keeps the rate mean, allowance and packet weight
+locally. See [Delta's grant calculation](mporb-delta.md#switch-measurement).
+
+The shuffle budgets limit the grants from switches. Omega's separate low-`U`
+increase uses the sender-side cap described above. The simulator encodes the
+telemetry as metadata and performs the queue arithmetic in C++.
+
+## Validation
 
 Run static regression with `python3 tests/check_omega_policy.py`. It checks the
 actual Omega method with a stubbed parent. It covers the `U = 0.75` boundary,

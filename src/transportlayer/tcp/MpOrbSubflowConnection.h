@@ -20,7 +20,6 @@
 
 #include "../../../../mptcp/src/transportlayer/tcp/SubflowConnection.h"
 #include "../../../../orbtcp/src/common/IntTag_m.h"
-#include "../../common/DeltaShuffleTag.h"
 
 namespace inet {
 namespace tcp {
@@ -29,7 +28,7 @@ class MpOrbSubflowConnection : public SubflowConnection
 {
   protected:
     std::vector<IntDataVec> intDataContextStack;
-    std::vector<Ptr<const DeltaShuffleTag>> deltaContextStack;
+    std::vector<bool> deltaDataContextStack;
     bool hasDelayPath = false;
     bool hasDelayFeedback = false;
     uint32_t delayPathDigest = 0;
@@ -53,7 +52,7 @@ class MpOrbSubflowConnection : public SubflowConnection
 
     virtual void sendIntAck(const IntDataVec& intData);
     virtual IntDataVec getCurrentIntData() const;
-    Ptr<const DeltaShuffleTag> getCurrentDeltaShuffle() const;
+    bool isDeltaGrantEcho() const;
     virtual bool getSchedulerForwardDelay(simtime_t& delay) const;
 };
 

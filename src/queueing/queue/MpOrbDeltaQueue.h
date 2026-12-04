@@ -16,7 +16,7 @@ class MpOrbDeltaQueue : public PintQueue {
     virtual void initialize(int stage) override;
     virtual void handleMessage(cMessage *message) override;
     virtual void processTelemetryExtension(const Ptr<tcp::TcpHeader>& tcpHeader,
-            uint64_t tcpPayloadBytes, double bandwidthBytesPerSecond, bool selectedBottleneck) override;
+            IntTag& intTag, uint64_t tcpPayloadBytes, double bandwidthBytesPerSecond, bool selectedBottleneck) override;
   public:
     virtual ~MpOrbDeltaQueue();
 };

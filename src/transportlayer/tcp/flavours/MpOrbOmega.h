@@ -11,7 +11,7 @@ class MpOrbOmega : public MpOrbDelta {
 
 class MpOrbOmegaNonEdgeDisjoint : public MpOrbOmega {
   public:
-    void stampTelemetry(DeltaShuffleTag& tag) override;
+    void stampTelemetry(DeltaShuffleTag& tag, IntMetaData& sample) override;
 };
 } }
 #endif

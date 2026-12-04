@@ -1,5 +1,5 @@
 ../out/clang-release/src/transportlayer/tcp/MpOrbSubflowConnection.o: \
-  /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/SDKSettings.json \
+  /Library/Developer/CommandLineTools/SDKs/MacOSX27.sdk/SDKSettings.json \
   transportlayer/tcp/MpOrbSubflowConnection.cc \
   transportlayer/tcp/MpOrbSubflowConnection.h \
   transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/SubflowConnection.h \
@@ -115,7 +115,6 @@
   transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/flavours/../../../../../tcpPaced/src/transportlayer/tcp/flavours/TcpPacedFamily.h \
   transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/../../common/DataSequenceNumberTag_m.h \
   transportlayer/tcp/../../../../orbtcp/src/common/IntTag_m.h \
-  transportlayer/tcp/../../common/DeltaShuffleTag.h \
   transportlayer/tcp/../../../../orbtcp/src/common/PintSenderTelemetry.h \
   transportlayer/tcp/../../../../orbtcp/src/common/PintQueueingDelay.h \
   transportlayer/tcp/flavours/MpOrbDelta.h \
@@ -132,7 +131,7 @@
   transportlayer/tcp/flavours/../../../../../orbtcp/src/transportlayer/orbtcp/flavours/../../orbtcp/flavours/../../../common/IntTag_m.h \
   transportlayer/tcp/flavours/../../../../../orbtcp/src/transportlayer/orbtcp/flavours/../../../../../tcpPaced/src/transportlayer/tcp/flavours/TcpPacedFamily.h \
   transportlayer/tcp/flavours/../../../common/DeltaShuffleTag.h
-/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/SDKSettings.json:
+/Library/Developer/CommandLineTools/SDKs/MacOSX27.sdk/SDKSettings.json:
 transportlayer/tcp/MpOrbSubflowConnection.h:
 transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/SubflowConnection.h:
 ../../inet4.5/src/inet/common/INETUtils.h:
@@ -248,7 +247,6 @@ transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/flavours/MpTcpFamily
 transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/flavours/../../../../../tcpPaced/src/transportlayer/tcp/flavours/TcpPacedFamily.h:
 transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/../../common/DataSequenceNumberTag_m.h:
 transportlayer/tcp/../../../../orbtcp/src/common/IntTag_m.h:
-transportlayer/tcp/../../common/DeltaShuffleTag.h:
 transportlayer/tcp/../../../../orbtcp/src/common/PintSenderTelemetry.h:
 transportlayer/tcp/../../../../orbtcp/src/common/PintQueueingDelay.h:
 transportlayer/tcp/flavours/MpOrbDelta.h:

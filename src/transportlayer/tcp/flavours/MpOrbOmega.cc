@@ -7,9 +7,9 @@ namespace inet { namespace tcp {
 Register_Class(MpOrbOmega);
 Register_Class(MpOrbOmegaNonEdgeDisjoint);
 
-void MpOrbOmegaNonEdgeDisjoint::stampTelemetry(DeltaShuffleTag& tag)
+void MpOrbOmegaNonEdgeDisjoint::stampTelemetry(DeltaShuffleTag& tag, IntMetaData& sample)
 {
-    MpOrbDelta::stampTelemetry(tag);
+    MpOrbDelta::stampTelemetry(tag, sample);
     tag.useConnectionRateForMass = true;
 }
 
