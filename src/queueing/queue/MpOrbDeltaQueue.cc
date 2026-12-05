@@ -68,14 +68,14 @@ void MpOrbDeltaQueue::processTelemetryExtension(const Ptr<tcp::TcpHeader>& tcpHe
     if (!deltaShuffleTimer->isScheduled())
         startDeltaShuffleRound();
     if (rates->connectionRateCode < rates->subflowRateCode ||
-            rates->connectionRateCode > delta::MAGNITUDE_MASK)
+            rates->connectionRateCode > delta::MAGNITUDE_MASK ||
+            (rates->sharedLinkId > 0 && (rates->sharedRateCode < rates->subflowRateCode ||
+                                        rates->sharedRateCode > rates->connectionRateCode)))
         throw cRuntimeError("Invalid Delta sender rate telemetry");
 
-    // The alternative counts the fraction of the connection's traffic seen
-    // here, so sibling subflows sharing this link do not each get a full vote.
+    // Only the advertised output link uses the combined rate of matching siblings.
     const double connectionRate = delta::decodeRate(rates->connectionRateCode);
-    const double nominalRate = rates->useConnectionRateForMass ?
-            connectionRate : delta::decodeRate(rates->subflowRateCode);
+    const double nominalRate = delta::decodeRate(rates->rateCodeForLink(getId()));
     const double mass = tcpPayloadBytes /
             (std::max(nominalRate, deltaRateFloor) * deltaInterval.dbl());
     deltaShuffle.observe(mass, connectionRate, intTag.getConnId());

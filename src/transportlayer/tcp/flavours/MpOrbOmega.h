@@ -10,8 +10,17 @@ class MpOrbOmega : public MpOrbDelta {
 };
 
 class MpOrbOmegaNonEdgeDisjoint : public MpOrbOmega {
+  private:
+    bool hasBottleneckSample = false;
+    int bottleneckLinkId = -1;
+    simtime_t bottleneckSampleTime;
+    uint32_t bottleneckPathDigest = 0, bottleneckSerial = 0;
+
+    int freshBottleneckId() const;
+
   public:
     void stampTelemetry(DeltaShuffleTag& tag, IntMetaData& sample) override;
+    double measureInflight(const IntDataVec& data) override;
 };
 } }
 #endif

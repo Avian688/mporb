@@ -10,6 +10,7 @@ class MpOrbDelta : public MpOrbSemiCoupledAlpha {
     uint32_t nextSerial = 0, lastShuffleSerial = 0;
     bool hasShuffleSerial = false;
     double pendingShuffleBytes = 0; // accumulated since the last committed window
+    static double nominalRate(const OrbtcpStateVariables *subflowState);
   public:
     virtual void stampTelemetry(DeltaShuffleTag& tag, IntMetaData& sample);
     virtual double measureInflight(const IntDataVec& data) override;

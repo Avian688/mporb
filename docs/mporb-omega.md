@@ -48,6 +48,25 @@ The shuffle budgets limit the grants from switches. Omega's separate low-`U`
 increase uses the sender-side cap described above. The simulator encodes the
 telemetry as metadata and performs the queue arithmetic in C++.
 
+## Shared bottlenecks in non-edge-disjoint routes
+
+Select `MpOrbOmegaNonEdgeDisjoint` as the TCP algorithm to use shared-link
+weighting. For this variant, PINT reports the directed output queue ID in the
+existing winning-hop field and uses those IDs in the path digest. The sender
+groups active, non-stale sibling subflows whose echoed feedback identifies the
+same output link. A sample expires after two smoothed RTTs. A changed path
+digest suspends grouping until another observation arrives on that path.
+
+The sender advertises the group rate and its link ID alongside the ordinary
+subflow and connection rates. A Delta queue uses the group rate in the
+packet-weight denominator when the ID matches its own. Every other queue
+uses the subflow rate. Delta still compares the full connection rate with
+the local mean. The queue needs no per-connection table, and Omega's low-U
+increase still runs per subflow. These fields are simulation metadata.
+
+The grouping covers subflows that report the same PINT bottleneck. A subflow
+can traverse the shared link and still report a different bottleneck.
+
 ## Validation
 
 Run static regression with `python3 tests/check_omega_policy.py`. It checks the

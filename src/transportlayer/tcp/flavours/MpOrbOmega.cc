@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 #include "MpOrbOmega.h"
+#include "../MpOrbSubflowConnection.h"
+#include "../../../common/DeltaShuffle.h"
+#include "../../../../../mptcp/src/transportlayer/tcp/MpTcpConnection.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -10,7 +13,55 @@ Register_Class(MpOrbOmegaNonEdgeDisjoint);
 void MpOrbOmegaNonEdgeDisjoint::stampTelemetry(DeltaShuffleTag& tag, IntMetaData& sample)
 {
     MpOrbDelta::stampTelemetry(tag, sample);
-    tag.useConnectionRateForMass = true;
+    sample.setPintUseOutputLinkId(true);
+    const auto *subflow = check_and_cast<const MpOrbSubflowConnection *>(conn);
+    const int linkId = freshBottleneckId();
+    const auto *meta = getMetaConnection();
+    if (linkId < 0 || meta == nullptr || !subflow->isTransportActiveForScheduler() || subflow->isSchedulerStale())
+        return;
+
+    double sharedRate = nominalRate(state);
+    for (auto *sibling : meta->getSubflows()) {
+        if (sibling == subflow || !sibling->isTransportActiveForScheduler() || sibling->isSchedulerStale())
+            continue;
+        const auto *algorithm = dynamic_cast<const MpOrbOmegaNonEdgeDisjoint *>(sibling->getTcpAlgorithm());
+        if (algorithm != nullptr && algorithm->freshBottleneckId() == linkId)
+            sharedRate += nominalRate(static_cast<const OrbtcpStateVariables *>(sibling->getState()));
+    }
+
+    const uint16_t sharedRateCode = delta::encodeRate(sharedRate);
+    if (sharedRateCode > tag.subflowRateCode) {
+        tag.sharedLinkId = linkId;
+        tag.sharedRateCode = std::min(sharedRateCode, tag.connectionRateCode);
+    }
+}
+
+double MpOrbOmegaNonEdgeDisjoint::measureInflight(const IntDataVec& data)
+{
+    if (!data.empty() && check_and_cast<MpOrbSubflowConnection *>(conn)->isDeltaGrantEcho()) {
+        const auto& sample = data.front();
+        const simtime_t time = sample.getTs();
+        const uint32_t serial = sample.getPintShuffleSerial();
+        if (sample.getPintUseOutputLinkId() && sample.getB() > 0 && sample.getHopId() > 0 &&
+                time >= SIMTIME_ZERO && time <= simTime() &&
+                (!hasBottleneckSample || (time >= bottleneckSampleTime && delta::isNewerSerial(serial, bottleneckSerial)))) {
+            const uint32_t digest = sample.getPathDigest();
+            // Wait for another observation after a route change before grouping this subflow.
+            bottleneckLinkId = hasBottleneckSample && digest != bottleneckPathDigest ? -1 : sample.getHopId();
+            bottleneckSampleTime = time;
+            bottleneckPathDigest = digest;
+            bottleneckSerial = serial;
+            hasBottleneckSample = true;
+        }
+    }
+    return MpOrbOmega::measureInflight(data);
+}
+
+int MpOrbOmegaNonEdgeDisjoint::freshBottleneckId() const
+{
+    if (bottleneckLinkId <= 0 || state->srtt <= SIMTIME_ZERO || simTime() - bottleneckSampleTime > 2 * state->srtt)
+        return -1;
+    return bottleneckLinkId;
 }
 
 uint32_t MpOrbOmega::computeWnd(double u, bool updateWc)

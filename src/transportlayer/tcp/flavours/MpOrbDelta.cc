@@ -19,22 +19,25 @@ void MpOrbDeltaNoAlpha::adjustAdditiveIncrease()
     }
 }
 
+double MpOrbDelta::nominalRate(const OrbtcpStateVariables *subflowState)
+{
+    // Use a nominal cwnd/RTT rate and bootstrap with 20 ms before the first RTT sample.
+    const double srtt = subflowState->srtt > SIMTIME_ZERO ? subflowState->srtt.dbl() : 0.02;
+    return subflowState->snd_cwnd / srtt;
+}
+
 void MpOrbDelta::stampTelemetry(DeltaShuffleTag& tag, IntMetaData& sample)
 {
     tag = DeltaShuffleTag();
     sample.setPintShuffleSerial(++nextSerial);
     sample.setPintShuffleGrantCode(0);
-    auto rate = [](const OrbtcpStateVariables *s) {
-        // Nominal cwnd/RTT rate, not a measured delivery rate. Bootstrap before RTT.
-        return s->snd_cwnd / (s->srtt > SIMTIME_ZERO ? s->srtt.dbl() : 0.02);
-    };
-    const double subflowRate = rate(state);
+    const double subflowRate = nominalRate(state);
     double connectionRate = 0;
     if (auto *meta = check_and_cast<MpOrbSubflowConnection *>(conn)->getMetaConnection()) {
         for (auto *sf : meta->getSubflows()) {
             if (dynamic_cast<MpOrbDelta *>(sf->getTcpAlgorithm()) &&
                     sf->isTransportActiveForScheduler() && !sf->isSchedulerStale())
-                connectionRate += rate(static_cast<const OrbtcpStateVariables *>(sf->getState()));
+                connectionRate += nominalRate(static_cast<const OrbtcpStateVariables *>(sf->getState()));
         }
     }
     tag.subflowRateCode = delta::encodeRate(subflowRate);
