@@ -98,6 +98,11 @@ uint32_t MpOrbSemiCoupledAlpha::computeWnd(double u, bool updateWc)
 
     auto& trace = *windowUpdate;
     trace.u = u;
+    trace.pintHopId = bottleneckId;
+    trace.fairShareBytesPerSecond = state->sharingFlows > 0 ?
+            static_cast<double>(state->bottBW) / state->sharingFlows : 0;
+    trace.rttSeconds = rtt.dbl();
+    trace.smoothedRttSeconds = state->srtt.dbl();
     trace.cwndLimited = isCwndLimited();
     trace.cwndBefore = state->snd_cwnd;
     trace.previousCommitted = state->prevWnd > 0 ? state->prevWnd : state->snd_cwnd;
@@ -124,6 +129,7 @@ void MpOrbSemiCoupledAlpha::updatePacingInterval()
     const auto interval = check_and_cast<TcpPacedConnection *>(conn)->getPacingRate();
     trace.pacingRateMbps = interval > SIMTIME_ZERO ? 8e-6 * state->snd_mss / interval.dbl() : 0;
     conn->emit(windowUpdateSignal, &trace);
+    trace.deltaNoGrant = trace.deltaGrants = trace.deltaZeroGrants = trace.deltaBudgetClipped = 0;
 }
 
 } // namespace tcp

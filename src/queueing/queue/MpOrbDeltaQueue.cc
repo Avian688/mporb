@@ -89,8 +89,12 @@ void MpOrbDeltaQueue::processTelemetryExtension(const Ptr<tcp::TcpHeader>& tcpHe
         const double correction = delta::rateCorrection(mass, allowance, connectionRate, meanRate);
         if (!std::isfinite(correction))
             throw cRuntimeError("Invalid Delta fairness feedback");
-        const uint16_t grant = deltaShuffle.grantCorrection(correction);
+        static const simsignal_t windowTrace = registerSignal("mpOrbWindowUpdate");
+        bool clipped = false;
+        const uint16_t grant = deltaShuffle.grantCorrection(correction, mayHaveListeners(windowTrace) ? &clipped : nullptr);
         sample.setPintShuffleGrantCode(grant);
+        if (clipped)
+            sample.setPintShuffleBudgetClipped(true);
         const double effectiveAllowance = correction != 0 ?
                 allowance * (delta::decodeGrant(grant) / correction) : allowance;
         static const simsignal_t meanSignal = registerSignal("mpOrbDeltaMeanConnectionRate");

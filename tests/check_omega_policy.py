@@ -24,8 +24,10 @@ struct State {
  bool initialPhase=false;
 };
 struct Connection {uint32_t lastExtra=0;constexpr void emit(int,uint32_t x){lastExtra=x;}};
+struct WindowUpdate {double omegaProposed=0;};
 struct MpOrbDelta {
  State *state=nullptr;Connection *conn=nullptr;Time rtt;bool firstRTT=false;int calls=0;int fairness=400;
+ WindowUpdate *windowUpdate=nullptr;
  uint32_t parentAi=0;
  constexpr uint32_t computeWnd(double u,bool commit){
   ++calls;
@@ -83,6 +85,14 @@ constexpr bool fluctuatingFeedback(){
  return true;
 }
 static_assert(fluctuatingFeedback(),"Only U strictly below 0.75 admits the boost; no boost persists across feedback");
+constexpr bool traceCandidate() {
+ State s;Connection c;WindowUpdate trace;MpOrbOmega a;
+ a.state=&s;a.conn=&c;a.windowUpdate=&trace;
+ if(a.computeWnd(.5,true)!=11400 || trace.omegaProposed!=1000)return false;
+ if(a.computeWnd(.5,false)!=8000 || trace.omegaProposed!=1000)return false;
+ return a.computeWnd(.75,true)==10900 && trace.omegaProposed==0;
+}
+static_assert(traceCandidate(),"Only commits replace the traced boost candidate");
 constexpr bool rttScaling() {
  State s;Connection c;MpOrbOmega a; a.state=&s;a.conn=&c;
  const double shortIncrease=a.computeWnd(.5,true)-10000-a.fairness;

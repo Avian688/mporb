@@ -50,14 +50,26 @@ void MpOrbDelta::stampTelemetry(DeltaShuffleTag& tag, IntMetaData& sample)
 
 double MpOrbDelta::measureInflight(const IntDataVec& data)
 {
-    if (!data.empty() && data.front().getPintShuffleGrantCode() != 0 &&
-            check_and_cast<MpOrbSubflowConnection *>(conn)->isDeltaGrantEcho() &&
+    const bool echo = !data.empty() && check_and_cast<MpOrbSubflowConnection *>(conn)->isDeltaGrantEcho();
+    if (windowUpdate) {
+        const bool hasSample = !data.empty() && data.front().getB() > 0;
+        windowUpdate->echoedPintHopId = hasSample ? data.front().getHopId() : -1;
+        windowUpdate->echoedPintU = hasSample ? data.front().getPintUtilization() : 0;
+        if (echo && data.front().getPintShuffleGrantCode() == 0)
+            ++windowUpdate->deltaNoGrant;
+    }
+    if (echo && data.front().getPintShuffleGrantCode() != 0 &&
             (!hasShuffleSerial || delta::isNewerSerial(data.front().getPintShuffleSerial(), lastShuffleSerial))) {
         lastShuffleSerial = data.front().getPintShuffleSerial();
         hasShuffleSerial = true;
         const double correction = delta::decodeGrant(data.front().getPintShuffleGrantCode());
         if (state->srtt > SIMTIME_ZERO)
             pendingShuffleBytes += correction * state->srtt.dbl();
+        if (windowUpdate) {
+            ++windowUpdate->deltaGrants;
+            windowUpdate->deltaZeroGrants += correction == 0;
+            windowUpdate->deltaBudgetClipped += data.front().getPintShuffleBudgetClipped();
+        }
         static const simsignal_t correctionSignal = cComponent::registerSignal("mpOrbDeltaCorrection");
         conn->emit(correctionSignal, 8 * correction);
     }
@@ -75,6 +87,8 @@ uint32_t MpOrbDelta::computeWnd(double u, bool updateWc)
         return orbWindow;
 
     const double wholeBytes = std::trunc(pendingShuffleBytes);
+    if (windowUpdate)
+        windowUpdate->deltaPendingWholeBytes = wholeBytes;
     const uint32_t window = static_cast<uint32_t>(std::clamp(orbWindow + wholeBytes,
             static_cast<double>(state->snd_mss),
             static_cast<double>(std::numeric_limits<uint32_t>::max())));

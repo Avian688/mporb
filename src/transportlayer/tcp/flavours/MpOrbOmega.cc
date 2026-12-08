@@ -67,6 +67,8 @@ int MpOrbOmegaNonEdgeDisjoint::freshBottleneckId() const
 uint32_t MpOrbOmega::computeWnd(double u, bool updateWc)
 {
     const uint32_t alphaAi = state->additiveIncrease;
+    if (windowUpdate && updateWc)
+        windowUpdate->omegaProposed = 0;
     // Fast ACKs use Alpha unchanged. B/N is in payload bytes/s;
     // use the same RTT as OrbCC's AI calculation to convert rate to bytes.
     // Reserve the boost for a clear deficit: 0.20 below the 0.95 target U.
@@ -77,6 +79,8 @@ uint32_t MpOrbOmega::computeWnd(double u, bool updateWc)
                 state->sharingFlows) * rtt.dbl();
         const double gain = std::min(0.2 * (0.95 - u), state->additiveIncreasePercent);
         const double fastAi = gain * fairWindow;
+        if (windowUpdate)
+            windowUpdate->omegaProposed = fastAi;
         state->additiveIncrease = static_cast<uint32_t>(std::min(
                 std::max(static_cast<double>(alphaAi), fastAi),
                 static_cast<double>(std::numeric_limits<uint32_t>::max())));

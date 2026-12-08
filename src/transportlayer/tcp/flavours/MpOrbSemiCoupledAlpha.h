@@ -29,6 +29,18 @@ struct MpOrbWindowUpdate : omnetpp::cObject
     uint32_t windowBeforeShuffle = 0;
     int64_t alphaRemoved = 0;
     int64_t omegaRestored = 0;
+    int pintHopId = -1;
+    int echoedPintHopId = -1;
+    double echoedPintU = 0;
+    double fairShareBytesPerSecond = 0;
+    double rttSeconds = 0;
+    double smoothedRttSeconds = 0;
+    double omegaProposed = 0;
+    double deltaPendingWholeBytes = 0;
+    unsigned deltaNoGrant = 0;
+    unsigned deltaGrants = 0;
+    unsigned deltaZeroGrants = 0;
+    unsigned deltaBudgetClipped = 0;
 };
 
 class MpOrbSemiCoupledAlpha : public MpOrbSemiCoupledBase

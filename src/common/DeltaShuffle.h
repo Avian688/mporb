@@ -85,9 +85,11 @@ struct LinkShuffle {
         rateMass += packetMass * connectionRate;
     }
 
-    uint16_t grantCorrection(double requested) {
+    uint16_t grantCorrection(double requested, bool *clipped = nullptr) {
         const bool negative = requested < 0;
         double& remaining = negative ? remainingNegativeRate : remainingPositiveRate;
+        if (clipped != nullptr)
+            *clipped = std::abs(requested) > remaining;
         const uint16_t magnitude = encodeRate(std::min(std::abs(requested), remaining));
         remaining -= decodeRate(magnitude);
         return negative || magnitude == 0 ? magnitude | GRANT_SIGN : magnitude;
