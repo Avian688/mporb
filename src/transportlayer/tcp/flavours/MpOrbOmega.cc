@@ -3,6 +3,7 @@
 #include "../MpOrbSubflowConnection.h"
 #include "../../../common/DeltaShuffle.h"
 #include "../../../../../mptcp/src/transportlayer/tcp/MpTcpConnection.h"
+#include "inet/transportlayer/tcp/Tcp.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -64,6 +65,14 @@ int MpOrbOmegaNonEdgeDisjoint::freshBottleneckId() const
     return bottleneckLinkId;
 }
 
+void MpOrbOmega::initialize()
+{
+    MpOrbDelta::initialize();
+    boostThreshold = conn->getTcpMain()->par("omegaBoostThreshold").doubleValue();
+    if (!std::isfinite(boostThreshold) || boostThreshold < 0 || boostThreshold > 0.95)
+        throw cRuntimeError("omegaBoostThreshold must be between 0 and 0.95");
+}
+
 uint32_t MpOrbOmega::computeWnd(double u, bool updateWc)
 {
     const uint32_t alphaAi = state->additiveIncrease;
@@ -71,9 +80,8 @@ uint32_t MpOrbOmega::computeWnd(double u, bool updateWc)
         windowUpdate->omegaProposed = 0;
     // Fast ACKs use Alpha unchanged. B/N is in payload bytes/s;
     // use the same RTT as OrbCC's AI calculation to convert rate to bytes.
-    // Reserve the boost for a clear deficit: 0.20 below the 0.95 target U.
     if (updateWc && !firstRTT && !state->initialPhase &&
-            std::isfinite(u) && u >= 0 && u < 0.75 &&
+            std::isfinite(u) && u >= 0 && u < boostThreshold &&
             state->sharingFlows > 0 && rtt > SIMTIME_ZERO) {
         const double fairWindow = (static_cast<double>(state->bottBW) /
                 state->sharingFlows) * rtt.dbl();

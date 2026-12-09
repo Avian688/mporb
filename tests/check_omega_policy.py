@@ -38,7 +38,10 @@ struct MpOrbDelta {
   return static_cast<uint32_t>(base)+state->additiveIncrease+fairness;
  }
 };
-struct MpOrbOmega:MpOrbDelta {constexpr uint32_t computeWnd(double,bool);};
+struct MpOrbOmega:MpOrbDelta {
+ double boostThreshold=.75;
+ constexpr uint32_t computeWnd(double,bool);
+};
 '''
 checks=r'''
 constexpr bool boostAndRestore(){
@@ -85,6 +88,19 @@ constexpr bool fluctuatingFeedback(){
  return true;
 }
 static_assert(fluctuatingFeedback(),"Only U strictly below 0.75 admits the boost; no boost persists across feedback");
+constexpr bool raisedThreshold(){
+ State s;Connection c;WindowUpdate trace;MpOrbOmega a;
+ a.state=&s;a.conn=&c;a.windowUpdate=&trace;
+ s.additiveIncrease=50;
+ if(a.computeWnd(.92,true)!=10450 || c.lastExtra!=0 || trace.omegaProposed!=0)return false;
+ a.boostThreshold=.95;
+ a.computeWnd(.92,true);
+ // At .92 the tapered gain proposes 120 bytes, subject to byte rounding.
+ if(c.lastExtra<69 || c.lastExtra>70 || s.additiveIncrease!=50)return false;
+ if(a.computeWnd(.94,true)!=10450 || c.lastExtra!=0 || trace.omegaProposed<=0)return false;
+ return a.computeWnd(.95,true)==10450 && c.lastExtra==0 && trace.omegaProposed==0;
+}
+static_assert(raisedThreshold(),"A 0.95 gate admits .92 with the existing taper and keeps the strict target boundary");
 constexpr bool traceCandidate() {
  State s;Connection c;WindowUpdate trace;MpOrbOmega a;
  a.state=&s;a.conn=&c;a.windowUpdate=&trace;

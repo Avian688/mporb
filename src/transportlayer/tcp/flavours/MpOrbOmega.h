@@ -5,7 +5,11 @@
 namespace inet { namespace tcp {
 // Delta plus a once-per-RTT underutilisation AI extension.
 class MpOrbOmega : public MpOrbDelta {
+  private:
+    double boostThreshold = 0.75;
+
   public:
+    void initialize() override;
     virtual uint32_t computeWnd(double u, bool updateWc) override;
 };
 

@@ -3,7 +3,7 @@
 `MpOrbOmega` inherits Delta's connection-rate shuffle and adds an
 underutilisation boost to Alpha's additive increase.
 
-At a committed RTT window update, the boost requires finite `0 <= U < 0.75`,
+At a committed RTT window update, the boost requires finite `0 <= U < omegaBoostThreshold`,
 a positive bottleneck sharing count `N`, a positive `RTT` and inactive PINT
 startup flags. `B/N` is the maximum-path-U bottleneck's fair share in payload
 bytes/s. Omega computes the following values.
@@ -12,8 +12,9 @@ bytes/s. Omega computes the following values.
     fastWindowIncrease = gain * (B/N) * RTT
     appliedAI = max(AlphaAI, fastWindowIncrease)
 
-The strict `0.75` gate leaves a `0.20` margin below the target `0.95`. The
-`additiveIncreasePercent` cap limits the fast candidate to the normal OrbCC
+The default `omegaBoostThreshold` of `0.75` leaves a `0.20` margin below the target
+`0.95`. Raising the gate to `0.95` admits higher `U` values with the same taper.
+The `additiveIncreasePercent` cap limits the fast candidate to the normal OrbCC
 additive increase for the same fair share and RTT. The default cap is `0.05`.
 
 RTT is the same `rtt` value OrbCC uses to calculate its additive-increase bytes.
