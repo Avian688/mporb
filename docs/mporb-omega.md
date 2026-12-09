@@ -38,10 +38,11 @@ echoes that record. The sender checks serial freshness, converts the grant
 to window bytes using sRTT and accumulates it for the next RTT commit.
 
 Every new PINT winner clears the earlier grant, including a plain `PintQueue`.
-A winner with shuffling enabled can write a new grant when its reported
-`U > 0.75` and at least two distinct connections contributed to its previous
-round. Each queue has separate positive and negative budgets, each defaulting
-to 5% of link capacity per round. It rounds the grant toward zero and debits
+A winner with shuffling enabled can write a new grant when its reported `U`
+exceeds `deltaShuffleThreshold` (default `0.75`) and at least two distinct
+connections contributed to its previous round. Each queue has separate positive
+and negative budgets, each defaulting to 5% of link capacity per round. It rounds
+the grant toward zero and debits
 the encoded amount. The queue keeps the rate mean, allowance and packet weight
 locally. See [Delta's grant calculation](mporb-delta.md#switch-measurement).
 

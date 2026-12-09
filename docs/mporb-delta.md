@@ -30,8 +30,9 @@ to the queue's avgRTT, sampled and frozen at each boundary. The
 `deltaShuffleInterval` parameter can override it. An idle interval expires the
 previous population. Measurement continues whenever shuffling is enabled.
 
-A selected bottleneck grants shuffling when its reported `U` exceeds 0.75 and
-at least two connections contributed to its previous round. It computes the
+A selected bottleneck grants shuffling when its reported `U` exceeds
+`deltaShuffleThreshold` (default 0.75) and at least two connections contributed
+to its previous round. It computes the
 request locally.
 
     rateAllowance = beta * B / previous M

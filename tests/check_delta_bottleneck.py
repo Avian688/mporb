@@ -25,17 +25,21 @@ source=r'''
 #include "DeltaShuffle.h"
 using cRuntimeError = std::runtime_error;
 namespace delta = inet::delta;
+using simsignal_t = int;
+constexpr simsignal_t registerSignal(const char *) { return 0; }
+constexpr bool mayHaveListeners(simsignal_t) { return false; }
 struct Record {
     double u=0;
     uint16_t grant=0;
     constexpr double getPintUtilization()const{return u;}
     void setPintShuffleGrantCode(uint16_t code){grant=code;}
+    void setPintShuffleBudgetClipped(bool) {}
 };
 '''
 source+='constexpr bool selected(bool hasBottleneckRecord,double decodedUtilization,double localFairShare,double currentFairShare,Record intData){return '+condition+';}\n'
 source+=f'''
 void apply(Record& sample, delta::LinkShuffle& deltaShuffle, bool selectedBottleneck, bool enabled,
-           double mass, double u = .8, double connectionRate = 20) {{
+           double mass, double u = .8, double connectionRate = 20, double deltaShuffleThreshold = .75) {{
     sample.u=u;
     auto& intData=sample;
     const double deltaShuffleFraction = .05, bandwidthBytesPerSecond = 100;
@@ -58,6 +62,13 @@ bool checks(){
  link.beginRound(2,5);
  apply(t,link,true,true,1,.75);
  if(t.grant!=0 || link.remainingPositiveRate!=5)return false;
+ apply(t,link,true,true,1,.95,20,.95);
+ if(t.grant!=0 || link.remainingPositiveRate!=5)return false;
+ apply(t,link,true,true,1,.96,20,.95);
+ if(delta::decodeGrant(t.grant)!=1.25 || link.remainingPositiveRate!=3.75)return false;
+ link.observe(1,30,7);
+ link.observe(1,50,8);
+ link.beginRound(3,5);
  if(!selected(false,.2,100,0,{0}))return false;
  apply(t,link,true,true,1);
  if(delta::decodeGrant(t.grant)!=1.25 || link.remainingPositiveRate!=3.75)return false;
@@ -78,7 +89,7 @@ bool checks(){
  apply(t,link,true,false,4);
  if(t.grant!=0)return false;
  link.observe(2,30,8);
- link.beginRound(3,5);
+ link.beginRound(4,5);
  return !link.previousRoundShared && link.previousMeanRate==30;
 }
 int main(){return checks() ? 0 : 1;}

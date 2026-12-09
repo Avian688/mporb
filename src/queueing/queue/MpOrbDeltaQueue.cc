@@ -20,9 +20,11 @@ void MpOrbDeltaQueue::initialize(int stage)
         return;
     deltaIntervalOverride = par("deltaShuffleInterval");
     deltaShuffleFraction = par("deltaShuffleFraction");
+    deltaShuffleThreshold = par("deltaShuffleThreshold");
     deltaRateFloor = par("deltaRateFloor").doubleValue() / 8;
     if (deltaIntervalOverride < SIMTIME_ZERO || !std::isfinite(deltaShuffleFraction) ||
             deltaShuffleFraction < 0 || deltaShuffleFraction > 1 ||
+            !std::isfinite(deltaShuffleThreshold) || deltaShuffleThreshold < 0 || deltaShuffleThreshold > 1 ||
             !std::isfinite(deltaRateFloor) || deltaRateFloor <= 0)
         throw cRuntimeError("Invalid Delta shuffle parameters");
     if (deltaShuffleFraction > 0)
@@ -82,7 +84,7 @@ void MpOrbDeltaQueue::processTelemetryExtension(const Ptr<tcp::TcpHeader>& tcpHe
     // The PINT winner just wrote its local U and cleared the old grant.
     auto& sample = intTag.getIntDataForUpdate().front();
     if (selectedBottleneck && deltaShuffle.previousRoundShared &&
-            sample.getPintUtilization() > 0.75) {
+            sample.getPintUtilization() > deltaShuffleThreshold) {
         const double meanRate = deltaShuffle.previousMeanRate;
         const double allowance = deltaShuffle.previousMass > 0 ?
                 deltaShuffleFraction * bandwidthBytesPerSecond / deltaShuffle.previousMass : 0;
