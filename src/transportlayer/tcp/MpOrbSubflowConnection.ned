@@ -35,6 +35,7 @@ simple MpOrbSubflowConnection extends SubflowConnection
         @signal[intSchedulerBurstBytes](type=long);
         @signal[intSchedulerFreshFeedback](type=bool);
         @signal[intSchedulerProbe](type=bool);
+        @signal[mpOrbSchedulerRedirect](type=long);
         @statistic[intSchedulerScore](record=vector; unit=s; interpolationmode=sample-hold);
         @statistic[intSchedulerBurstBytes](record=vector; interpolationmode=sample-hold);
         @statistic[intSchedulerFreshFeedback](record=vector; interpolationmode=sample-hold);

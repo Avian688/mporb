@@ -41,6 +41,11 @@ SubflowConnection *MpOrbUtilizationScheduler::redirectCwndBoundedSubflow(Subflow
             }
         }
     }
+    if (selected != preferred) {
+        static const simsignal_t signal = cComponent::registerSignal("mpOrbSchedulerRedirect");
+        if (preferred->hasListeners(signal))
+            preferred->emit(signal, static_cast<intval_t>(bytes));
+    }
     return selected;
 }
 

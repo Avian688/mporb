@@ -81,7 +81,7 @@ bool MpOrbSubflowConnection::isDeltaGrantEcho() const
 void MpOrbSubflowConnection::initSubflowConnection(Tcp *mod, int socketId, MpTcpConnection *meta, bool isMaster)
 {
     SubflowConnection::initSubflowConnection(mod, socketId, meta, isMaster);
-    trackSchedulerUtilization = std::strcmp(meta->par("schedulerMode").stringValue(), MpOrbUtilizationScheduler::MODE) == 0;
+    trackSchedulerUtilization = dynamic_cast<const MpOrbUtilizationScheduler *>(&meta->getPacketScheduler()) != nullptr;
 }
 
 bool MpOrbSubflowConnection::openActive(L3Address localAddr, L3Address remoteAddr, int localPort, int remotePort)
