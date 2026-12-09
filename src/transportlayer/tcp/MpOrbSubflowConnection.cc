@@ -14,12 +14,14 @@
 //
 
 #include "MpOrbSubflowConnection.h"
+#include "MpOrbUtilizationScheduler.h"
 
 #include <cstring>
 #include <cmath>
 
 #include "../../../../orbtcp/src/common/PintSenderTelemetry.h"
 #include "../../../../orbtcp/src/common/PintQueueingDelay.h"
+#include "../../../../mptcp/src/transportlayer/tcp/MpTcpConnection.h"
 #include "flavours/MpOrbDelta.h"
 
 namespace inet {
@@ -75,6 +77,12 @@ bool MpOrbSubflowConnection::isDeltaGrantEcho() const
 }
 
 
+
+void MpOrbSubflowConnection::initSubflowConnection(Tcp *mod, int socketId, MpTcpConnection *meta, bool isMaster)
+{
+    SubflowConnection::initSubflowConnection(mod, socketId, meta, isMaster);
+    trackSchedulerUtilization = std::strcmp(meta->par("schedulerMode").stringValue(), MpOrbUtilizationScheduler::MODE) == 0;
+}
 
 bool MpOrbSubflowConnection::openActive(L3Address localAddr, L3Address remoteAddr, int localPort, int remotePort)
 {
@@ -149,13 +157,21 @@ void MpOrbSubflowConnection::updateAckTelemetry(const Ptr<const TcpHeader>& tcpH
         return;
 
     const auto& sample = feedback.front();
+    const simtime_t sampleTime = sample.getTs();
+    const double utilization = sample.getPintUtilization();
+    if (trackSchedulerUtilization && orbAlgorithm->usesPintTelemetry() && isDeltaGrantEcho() &&
+            std::isfinite(utilization) && utilization >= 0 && sample.getB() > 0 &&
+            sampleTime >= schedulerUtilizationTime && sampleTime <= simTime()) {
+        schedulerUtilization = utilization;
+        schedulerUtilizationTime = sampleTime;
+    }
+
     if (!sample.getSeparateQueueingDelay()) {
         hasDelayFeedback = false;
         return;
     }
-    const simtime_t sampleTime = sample.getTs();
-    if (sample.getB() <= 0 || !std::isfinite(sample.getPintUtilization()) ||
-            sample.getPintUtilization() <= 0 || sampleTime < SIMTIME_ZERO || sampleTime > simTime() ||
+    if (sample.getB() <= 0 || !std::isfinite(utilization) ||
+            utilization <= 0 || sampleTime < SIMTIME_ZERO || sampleTime > simTime() ||
             (hasDelayPath && sampleTime < delaySampleTime))
         return;
 
@@ -191,6 +207,15 @@ bool MpOrbSubflowConnection::getSchedulerForwardDelay(simtime_t& delay) const
     // RTT is an explicit symmetric-propagation approximation, not an oracle.
     delay = baseRtt / 2 + SimTime(forwardQueueingDelay);
     return true;
+}
+
+std::optional<double> MpOrbSubflowConnection::getSchedulerUtilization() const
+{
+    const simtime_t rtt = getSchedulingRtt();
+    if (schedulerUtilization < 0 || rtt <= SIMTIME_ZERO || rtt == SIMTIME_MAX ||
+            simTime() - schedulerUtilizationTime > 2 * rtt)
+        return std::nullopt;
+    return schedulerUtilization;
 }
 
 void MpOrbSubflowConnection::sendToIP(Packet *tcpSegment, const Ptr<TcpHeader>& tcpHeader)

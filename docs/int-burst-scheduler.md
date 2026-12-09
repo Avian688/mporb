@@ -27,8 +27,15 @@ message and queue support remain in orbtcp because the queues process both forma
 | `default` | Lowest queued bytes / average pacing rate | Default write-memory admission, approximately 64 KiB bursts |
 | `defaultCwnd` | Same score among paths with unsent allowance | Unsent cwnd allowance and remaining write memory; one-segment starvation turn |
 | `intInformed` (MpORB) | Lowest forward delay + prospective burst drain time | Same unsent allowance and write memory as defaultCwnd; one-segment starvation turn |
+| `utilizationAware` (MpORB) | `defaultCwnd` selection with a per-segment redirect from reported `U >= 0.95` to an eligible path reporting `U < 0.95` | Same admission as `defaultCwnd`. Among eligible alternatives, prefer the lowest queued-memory drain time. |
 | `lowestRtt` | Lowest RTT among eligible paths | Existing per-segment admission |
 | `directPull` | Subflows request data when able to send | Existing pull admission; no central path ranking |
+
+`utilizationAware` uses the most recent forward PINT sample from an advancing
+ACK, up to two scheduling RTTs old. With missing or expired feedback the path
+cannot trigger or qualify for a redirect. The scheduler redirects only new data
+and checks again before the next segment. The `0.95` scheduling threshold is
+independent of Omega's `omegaBoostThreshold`.
 
 Start with `MpOrbIntScheduler::selectDefaultSubflow` to read the new algorithm.
 The service rate, available write-memory space and arrival score are calculated

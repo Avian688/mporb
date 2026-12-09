@@ -16,6 +16,7 @@
 #ifndef MPORB_TRANSPORTLAYER_TCP_MPORBSUBFLOWCONNECTION_H_
 #define MPORB_TRANSPORTLAYER_TCP_MPORBSUBFLOWCONNECTION_H_
 
+#include <optional>
 #include <vector>
 
 #include "../../../../mptcp/src/transportlayer/tcp/SubflowConnection.h"
@@ -35,6 +36,9 @@ class MpOrbSubflowConnection : public SubflowConnection
     simtime_t delaySampleTime = SIMTIME_ZERO;
     simtime_t delayReceivedTime = SIMTIME_ZERO;
     double forwardQueueingDelay = 0;
+    bool trackSchedulerUtilization = false;
+    double schedulerUtilization = -1;
+    simtime_t schedulerUtilizationTime = SIMTIME_ZERO;
 
     virtual void pushIntContext(const Ptr<const TcpHeader>& tcpHeader);
     virtual void popIntContext();
@@ -42,6 +46,7 @@ class MpOrbSubflowConnection : public SubflowConnection
     virtual void updateAckTelemetry(const Ptr<const TcpHeader>& tcpHeader) override;
 
   public:
+    void initSubflowConnection(Tcp *mod, int socketId, MpTcpConnection *metaConn, bool isMaster) override;
     virtual bool openActive(L3Address localAddr, L3Address remoteAddr, int localPort, int remotePort) override;
     virtual bool openPassive(L3Address localAddr, int localPort) override;
     virtual void setUpConnection(L3Address src, L3Address dest, int srcPort, int destPort) override;
@@ -54,6 +59,7 @@ class MpOrbSubflowConnection : public SubflowConnection
     virtual IntDataVec getCurrentIntData() const;
     bool isDeltaGrantEcho() const;
     virtual bool getSchedulerForwardDelay(simtime_t& delay) const;
+    std::optional<double> getSchedulerUtilization() const;
 };
 
 } // namespace tcp

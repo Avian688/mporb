@@ -32,6 +32,7 @@ OBJS = \
     $O/transportlayer/tcp/MpOrbConnection.o \
     $O/transportlayer/tcp/MpOrbIntScheduler.o \
     $O/transportlayer/tcp/MpOrbSubflowConnection.o \
+    $O/transportlayer/tcp/MpOrbUtilizationScheduler.o \
     $O/transportlayer/tcp/flavours/MpOrbDelta.o \
     $O/transportlayer/tcp/flavours/MpOrbOlia.o \
     $O/transportlayer/tcp/flavours/MpOrbOmega.o \

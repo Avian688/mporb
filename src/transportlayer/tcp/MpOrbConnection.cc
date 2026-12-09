@@ -15,6 +15,7 @@
 
 #include "MpOrbConnection.h"
 #include "MpOrbIntScheduler.h"
+#include "MpOrbUtilizationScheduler.h"
 
 namespace inet {
 namespace tcp {
@@ -30,6 +31,8 @@ std::unique_ptr<MpTcpPacketScheduler> MpOrbConnection::createPacketScheduler(con
     // Keep the former name as an alias for existing user INIs.
     if (mode != nullptr && (std::string(mode) == "intInformed" || std::string(mode) == "intBurst"))
         return std::make_unique<MpOrbIntScheduler>(this);
+    if (mode != nullptr && std::string(mode) == MpOrbUtilizationScheduler::MODE)
+        return std::make_unique<MpOrbUtilizationScheduler>(this);
     return MpTcpConnection::createPacketScheduler(mode);
 }
 
