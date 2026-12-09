@@ -26,7 +26,7 @@ simple MpOrb extends MpTcp
         int subFlows = default(1);
         int sharingFlows = default(2);
         double additiveIncreasePercent = default(0.05);
-        double omegaBoostThreshold = default(0.75);
+        double omegaBoostThreshold = default(0.95);
         double eta = default(0.95);
         double alpha = default(0.03);
         double pintFeedbackProbability = default(1);

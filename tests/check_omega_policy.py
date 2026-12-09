@@ -3,6 +3,7 @@
 No executable or OMNeT++ simulation. Tests the boost cap, boundary and parent contract.
 """
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 root=Path(__file__).resolve().parents[1]
@@ -11,6 +12,8 @@ a=s.index('uint32_t MpOrbOmega::computeWnd');b=s.index('\n}\n',a)+2
 body='constexpr '+s[a:b]
 body=body.replace('static const simsignal_t signal = cComponent::registerSignal("omegaAdditionalIncrease");','constexpr int signal = 0;')
 body=body.replace('std::isfinite(u)','(u == u && u < 1e300 && u > -1e300)')
+ned=(root/'src/transportlayer/tcp/MpOrb.ned').read_text()
+boost_default=re.search(r'omegaBoostThreshold\s*=\s*default\(([\d.]+)\)',ned).group(1)
 stub=r'''
 #include <algorithm>
 #include <cstdint>
@@ -39,7 +42,7 @@ struct MpOrbDelta {
  }
 };
 struct MpOrbOmega:MpOrbDelta {
- double boostThreshold=.75;
+ double boostThreshold=OMEGA_BOOST_DEFAULT;
  constexpr uint32_t computeWnd(double,bool);
 };
 '''
@@ -64,6 +67,7 @@ constexpr bool configurableCap(){
 static_assert(configurableCap(),"Omega follows the configured normal OrbCC AI gain");
 constexpr bool boundaryAndStartup(){
  State s;Connection c;MpOrbOmega a; a.state=&s;a.conn=&c;
+ a.boostThreshold=.75;
  for(double u:{.75,.750001,.8,.85,.9,.95,1.2}) {
   auto expected=static_cast<uint32_t>(u>=.95 ? 10000*.95/u : 10000)+900;
   if(a.computeWnd(u,true)!=expected || c.lastExtra!=0)return false;
@@ -76,7 +80,7 @@ constexpr bool boundaryAndStartup(){
 static_assert(boundaryAndStartup(),"Strict U threshold, startup guards, parent MD and max AI");
 constexpr bool fluctuatingFeedback(){
  State s;Connection c;MpOrbOmega a; a.state=&s;a.conn=&c;
- // A near-target dip that formerly qualified must not request extra AI.
+ a.boostThreshold=.75;
  for(double u:{.84,.79,.88,.76,.9}) {
   if(a.computeWnd(u,true)!=10900 || c.lastExtra!=0 || s.additiveIncrease!=500)return false;
  }
@@ -88,22 +92,25 @@ constexpr bool fluctuatingFeedback(){
  return true;
 }
 static_assert(fluctuatingFeedback(),"Only U strictly below 0.75 admits the boost; no boost persists across feedback");
-constexpr bool raisedThreshold(){
+constexpr bool defaultThreshold(){
  State s;Connection c;WindowUpdate trace;MpOrbOmega a;
  a.state=&s;a.conn=&c;a.windowUpdate=&trace;
  s.additiveIncrease=50;
+ a.boostThreshold=.75;
  if(a.computeWnd(.92,true)!=10450 || c.lastExtra!=0 || trace.omegaProposed!=0)return false;
- a.boostThreshold=.95;
+ a.boostThreshold=MpOrbOmega{}.boostThreshold;
  a.computeWnd(.92,true);
  // At .92 the tapered gain proposes 120 bytes, subject to byte rounding.
  if(c.lastExtra<69 || c.lastExtra>70 || s.additiveIncrease!=50)return false;
  if(a.computeWnd(.94,true)!=10450 || c.lastExtra!=0 || trace.omegaProposed<=0)return false;
  return a.computeWnd(.95,true)==10450 && c.lastExtra==0 && trace.omegaProposed==0;
 }
-static_assert(raisedThreshold(),"A 0.95 gate admits .92 with the existing taper and keeps the strict target boundary");
+static_assert(MpOrbOmega{}.boostThreshold==.95 && defaultThreshold(),
+              "The default 0.95 gate admits .92 with the existing taper and keeps the strict target boundary");
 constexpr bool traceCandidate() {
  State s;Connection c;WindowUpdate trace;MpOrbOmega a;
  a.state=&s;a.conn=&c;a.windowUpdate=&trace;
+ a.boostThreshold=.75;
  if(a.computeWnd(.5,true)!=11400 || trace.omegaProposed!=1000)return false;
  if(a.computeWnd(.5,false)!=8000 || trace.omegaProposed!=1000)return false;
  return a.computeWnd(.75,true)==10900 && trace.omegaProposed==0;
@@ -121,6 +128,6 @@ static_assert(rttScaling(),"Double RTT doubles fast AI bytes: the same nominal r
 
 '''
 with tempfile.TemporaryDirectory(prefix='omega-check-') as temp:
- p=Path(temp)/'check.cc';p.write_text(stub+body+checks)
+ p=Path(temp)/'check.cc';p.write_text(stub.replace('OMEGA_BOOST_DEFAULT',boost_default)+body+checks)
  subprocess.run(['clang++','-std=c++17','-fsyntax-only',str(p)],check=True)
 print('Omega actual-method checks passed; parent stub only, no simulation.')

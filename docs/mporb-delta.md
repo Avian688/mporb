@@ -38,7 +38,7 @@ request locally.
     rateAllowance = beta * B / previous M
     requested = m * rateAllowance * (1 - X / previous meanX)
 
-B is link capacity in bytes/s; beta = deltaShuffleFraction defaults to 0.05.
+`B` is link capacity in bytes/s. `beta` is `deltaShuffleFraction` and defaults to `0.10`.
 Each round starts with separate positive and negative feedback budgets of
 beta * B, using the link capacity at the round boundary. The queue caps the
 request at the remaining budget for that sign, encodes a signed 16-bit grant
@@ -82,7 +82,8 @@ mpOrbDeltaMeanConnectionRate, mpOrbDeltaRateAllowance, mpOrbDeltaRoundInterval.
 ## Queue placement
 
 Use `MpOrbDeltaQueue` on links that should supply shuffle feedback. The default
-`deltaShuffleFraction` is `0.05`. Set it to `0` to keep PINT telemetry and
+`deltaShuffleFraction` is `0.10` for all variants using the queue. Set it to
+`0.05` for the historical configuration or to `0` to keep PINT telemetry and
 disable shuffling on that queue. The evaluation experiments enable shuffling
 on their forward bottlenecks for Delta-derived controllers. ExperimentLeo and ExperimentWorkload configure
 Omega's shuffle queues on satellite, ground-station and user-terminal PPP

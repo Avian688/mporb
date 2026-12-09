@@ -12,8 +12,9 @@ bytes/s. Omega computes the following values.
     fastWindowIncrease = gain * (B/N) * RTT
     appliedAI = max(AlphaAI, fastWindowIncrease)
 
-The default `omegaBoostThreshold` of `0.75` leaves a `0.20` margin below the target
-`0.95`. Raising the gate to `0.95` admits higher `U` values with the same taper.
+The default `omegaBoostThreshold` is `0.95`, the OrbCC utilisation target.
+The boost tapers to zero as `U` approaches `0.95` and applies only if it exceeds
+Alpha's increase. Set `omegaBoostThreshold` to `0.75` to reproduce the earlier gate.
 The `additiveIncreasePercent` cap limits the fast candidate to the normal OrbCC
 additive increase for the same fair share and RTT. The default cap is `0.05`.
 
@@ -41,10 +42,10 @@ Every new PINT winner clears the earlier grant, including a plain `PintQueue`.
 A winner with shuffling enabled can write a new grant when its reported `U`
 exceeds `deltaShuffleThreshold` (default `0.75`) and at least two distinct
 connections contributed to its previous round. Each queue has separate positive
-and negative budgets, each defaulting to 5% of link capacity per round. It rounds
-the grant toward zero and debits
-the encoded amount. The queue keeps the rate mean, allowance and packet weight
-locally. See [Delta's grant calculation](mporb-delta.md#switch-measurement).
+and negative budgets, each defaulting to 10% of link capacity per round. It rounds
+the grant toward zero and debits the encoded amount. Set `deltaShuffleFraction`
+to `0.05` to reproduce the earlier shuffle setting. The queue keeps the rate
+mean, allowance and packet weight locally. See [Delta's grant calculation](mporb-delta.md#switch-measurement).
 
 The shuffle budgets limit the grants from switches. Omega's separate low-`U`
 increase uses the sender-side cap described above. The simulator encodes the
@@ -72,6 +73,7 @@ can traverse the shared link and still report a different bottleneck.
 ## Validation
 
 Run static regression with `python3 tests/check_omega_policy.py`. It checks the
-actual Omega method with a stubbed parent. It covers the `U = 0.75` boundary,
-the gain cap, startup guards, fast ACKs, Alpha-dominant AI and preservation of
-parent corrections. Runtime stability and performance require simulation.
+actual Omega method with a stubbed parent. It covers the default `U = 0.95`
+and historical `U = 0.75` boundaries, the gain cap, startup guards, fast ACKs,
+Alpha-dominant AI and preservation of parent corrections. Runtime stability
+and performance require simulation.
