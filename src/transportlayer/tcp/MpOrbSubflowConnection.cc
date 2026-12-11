@@ -45,9 +45,10 @@ const char *MpOrbSubflowConnection::getSubflowAlgorithmClass() const
     return configured;
 }
 
-void MpOrbSubflowConnection::pushIntContext(const Ptr<const TcpHeader>& tcpHeader)
+void MpOrbSubflowConnection::pushIntContext(const Packet *segment, const Ptr<const TcpHeader>& tcpHeader)
 {
-    deltaDataContextStack.push_back(tcpHeader != nullptr && tcpHeader->findTag<DeltaShuffleTag>());
+    payloadContextStack.push_back(segment != nullptr && tcpHeader != nullptr &&
+            segment->getByteLength() > B(tcpHeader->getHeaderLength()).get());
     if (tcpHeader != nullptr && tcpHeader->findTag<IntTag>())
         intDataContextStack.push_back(tcpHeader->getTag<IntTag>()->getIntData());
     else
@@ -56,8 +57,8 @@ void MpOrbSubflowConnection::pushIntContext(const Ptr<const TcpHeader>& tcpHeade
 
 void MpOrbSubflowConnection::popIntContext()
 {
-    if (!deltaDataContextStack.empty())
-        deltaDataContextStack.pop_back();
+    if (!payloadContextStack.empty())
+        payloadContextStack.pop_back();
     if (!intDataContextStack.empty())
         intDataContextStack.pop_back();
 }
@@ -72,8 +73,8 @@ IntDataVec MpOrbSubflowConnection::getCurrentIntData() const
 
 bool MpOrbSubflowConnection::isDeltaGrantEcho() const
 {
-    // The rate tag is present only on forward data, including data with an ACK bit.
-    return !deltaDataContextStack.empty() && !deltaDataContextStack.back();
+    // Forward payload can carry an ACK bit even before it advertises Delta rates.
+    return !payloadContextStack.empty() && !payloadContextStack.back();
 }
 
 
@@ -130,7 +131,7 @@ void MpOrbSubflowConnection::setUpConnection(L3Address src, L3Address dest, int 
 
 TcpEventCode MpOrbSubflowConnection::processSegment1stThru8th(Packet *tcpSegment, const Ptr<const TcpHeader>& tcpHeader)
 {
-    pushIntContext(tcpHeader);
+    pushIntContext(tcpSegment, tcpHeader);
     auto event = SubflowConnection::processSegment1stThru8th(tcpSegment, tcpHeader);
     popIntContext();
     return event;
@@ -138,7 +139,7 @@ TcpEventCode MpOrbSubflowConnection::processSegment1stThru8th(Packet *tcpSegment
 
 bool MpOrbSubflowConnection::processAckInEstabEtc(Packet *tcpSegment, const Ptr<const TcpHeader>& tcpHeader)
 {
-    pushIntContext(tcpHeader);
+    pushIntContext(tcpSegment, tcpHeader);
     bool ok = SubflowConnection::processAckInEstabEtc(tcpSegment, tcpHeader);
     popIntContext();
     return ok;
@@ -246,7 +247,7 @@ void MpOrbSubflowConnection::sendToIP(Packet *tcpSegment, const Ptr<TcpHeader>& 
     }
 
     if (tcpSegment != nullptr && tcpHeader != nullptr && tcpSegment->getByteLength() > 0) {
-        if (auto *delta = dynamic_cast<MpOrbDelta *>(tcpAlgorithm)) {
+        if (auto *delta = dynamic_cast<MpOrbDelta *>(tcpAlgorithm); delta != nullptr && delta->canAdvertiseShuffle()) {
             tcpHeader->addTagIfAbsent<IntTag>(); // Reacquire the attached region tags after COW.
             auto intTag = tcpHeader->addTagIfAbsent<IntTag>();
             auto& samples = intTag->getIntDataForUpdate();

@@ -6,12 +6,17 @@
 namespace inet { namespace tcp {
 // Alpha AI/MD plus a total-connection-rate fairness correction.
 class MpOrbDelta : public MpOrbSemiCoupledAlpha {
+  private:
+    uint32_t minAckedBytes = 0;
+
   protected:
     uint32_t nextSerial = 0, lastShuffleSerial = 0;
     bool hasShuffleSerial = false;
     double pendingShuffleBytes = 0; // accumulated since the last committed window
     static double nominalRate(const OrbtcpStateVariables *subflowState);
   public:
+    void initialize() override;
+    bool canAdvertiseShuffle() const;
     virtual void stampTelemetry(DeltaShuffleTag& tag, IntMetaData& sample);
     virtual double measureInflight(const IntDataVec& data) override;
     virtual uint32_t computeWnd(double u, bool updateWc) override;

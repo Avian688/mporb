@@ -51,6 +51,14 @@ The shuffle budgets limit the grants from switches. Omega's separate low-`U`
 increase uses the sender-side cap described above. The simulator encodes the
 telemetry as metadata and performs the queue arithmetic in C++.
 
+Set `deltaMinAckedBytes = 1000000` to test delaying shuffling participation
+until the sender has received cumulative MPTCP DATA_ACKs for 1 MB of payload.
+The threshold is shared by all subflows of a connection. Before reaching it,
+packets carry ordinary PINT feedback and omit the Delta rate tag, so the queue
+excludes these packets from its rate mean and grant calculation. Pacing,
+Alpha and Omega's utilisation boost remain active. The default of `0` allows
+Delta advertisement from the first data packet.
+
 ## Shared bottlenecks in non-edge-disjoint routes
 
 Select `MpOrbOmegaNonEdgeDisjoint` as the TCP algorithm to use shared-link

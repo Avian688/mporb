@@ -27,6 +27,7 @@ simple MpOrb extends MpTcp
         int sharingFlows = default(2);
         double additiveIncreasePercent = default(0.05);
         double omegaBoostThreshold = default(0.95);
+        int deltaMinAckedBytes = default(0); // Meta-level payload bytes required before advertising Delta rates
         double eta = default(0.95);
         double alpha = default(0.03);
         double pintFeedbackProbability = default(1);

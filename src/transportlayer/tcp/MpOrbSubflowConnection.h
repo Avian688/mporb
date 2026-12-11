@@ -29,7 +29,7 @@ class MpOrbSubflowConnection : public SubflowConnection
 {
   protected:
     std::vector<IntDataVec> intDataContextStack;
-    std::vector<bool> deltaDataContextStack;
+    std::vector<bool> payloadContextStack;
     bool hasDelayPath = false;
     bool hasDelayFeedback = false;
     uint32_t delayPathDigest = 0;
@@ -40,7 +40,7 @@ class MpOrbSubflowConnection : public SubflowConnection
     double schedulerUtilization = -1;
     simtime_t schedulerUtilizationTime = SIMTIME_ZERO;
 
-    virtual void pushIntContext(const Ptr<const TcpHeader>& tcpHeader);
+    virtual void pushIntContext(const Packet *segment, const Ptr<const TcpHeader>& tcpHeader);
     virtual void popIntContext();
     virtual const char *getSubflowAlgorithmClass() const;
     virtual void updateAckTelemetry(const Ptr<const TcpHeader>& tcpHeader) override;

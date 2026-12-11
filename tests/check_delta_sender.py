@@ -30,6 +30,7 @@ constexpr double SIMTIME_ZERO=0;
 struct Rtt { constexpr double dbl() const {return .04;} constexpr operator double() const{return .04;} };
 struct State { uint32_t snd_cwnd=10000, prevWnd=10000, snd_mss=1000; Rtt srtt; };
 struct Connection { template<class T> constexpr void emit(int,T) {} };
+struct WindowUpdate { double deltaPendingWholeBytes=0; };
 struct MpOrbSemiCoupledAlpha {
     State *state;
     uint32_t baseTarget=10000;
@@ -45,6 +46,7 @@ struct MpOrbSemiCoupledAlpha {
 };
 struct MpOrbDelta:MpOrbSemiCoupledAlpha {
     double pendingShuffleBytes=0;
+    WindowUpdate *windowUpdate=nullptr;
     Connection *conn;
     constexpr MpOrbDelta(State *s,Connection *c):MpOrbSemiCoupledAlpha(s),conn(c){}
     constexpr uint32_t computeWnd(double,bool);

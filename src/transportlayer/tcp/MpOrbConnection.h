@@ -23,6 +23,12 @@ namespace tcp {
 
 class MpOrbConnection : public MpTcpConnection
 {
+  private:
+    bool deltaAdmissionReached = false;
+
+  public:
+    bool hasAcknowledgedDeltaPayload(uint32_t minimumBytes);
+
   protected:
     virtual std::unique_ptr<MpTcpPacketScheduler> createPacketScheduler(const char *mode) override;
 

@@ -16,6 +16,7 @@
 #include "MpOrbConnection.h"
 #include "MpOrbIntScheduler.h"
 #include "MpOrbUtilizationScheduler.h"
+#include "inet/transportlayer/tcp/TcpSendQueue.h"
 
 namespace inet {
 namespace tcp {
@@ -24,6 +25,19 @@ Define_Module(MpOrbConnection);
 
 namespace {
 constexpr const char *MPORB_META_ALGORITHM = "MpTcpMetaCubic";
+}
+
+bool MpOrbConnection::hasAcknowledgedDeltaPayload(uint32_t minimumBytes)
+{
+    if (!deltaAdmissionReached) {
+        // The meta send queue is retired by cumulative DATA_ACKs. Its start
+        // excludes FIN, and the first payload DSN excludes SYN.
+        const uint32_t firstPayloadDsn = state->iss + 1;
+        const uint32_t acknowledgedThrough = sendQueue->getBufferStartSeq();
+        deltaAdmissionReached = seqGE(acknowledgedThrough, firstPayloadDsn) &&
+                acknowledgedThrough - firstPayloadDsn >= minimumBytes;
+    }
+    return deltaAdmissionReached;
 }
 
 std::unique_ptr<MpTcpPacketScheduler> MpOrbConnection::createPacketScheduler(const char *mode)

@@ -1,14 +1,29 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 #include "MpOrbDelta.h"
+#include "../MpOrbConnection.h"
 #include "../MpOrbSubflowConnection.h"
 #include "../../../common/DeltaShuffle.h"
-#include "../../../../../mptcp/src/transportlayer/tcp/MpTcpConnection.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 namespace inet { namespace tcp {
 Register_Class(MpOrbDelta);
 Register_Class(MpOrbDeltaNoAlpha);
+
+void MpOrbDelta::initialize()
+{
+    MpOrbSemiCoupledAlpha::initialize();
+    const auto minimum = conn->getTcpMain()->par("deltaMinAckedBytes").intValue();
+    if (minimum < 0 || minimum > std::numeric_limits<int32_t>::max())
+        throw cRuntimeError("deltaMinAckedBytes is outside the TCP sequence comparison range");
+    minAckedBytes = static_cast<uint32_t>(minimum);
+}
+
+bool MpOrbDelta::canAdvertiseShuffle() const
+{
+    return minAckedBytes == 0 ||
+            check_and_cast<MpOrbConnection *>(getMetaConnection())->hasAcknowledgedDeltaPayload(minAckedBytes);
+}
 
 void MpOrbDeltaNoAlpha::adjustAdditiveIncrease()
 {
