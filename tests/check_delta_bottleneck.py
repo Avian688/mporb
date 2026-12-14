@@ -13,9 +13,11 @@ def body_at(s,start):
  return s[opening+1:i-1]
 start=base.index('if (!hasBottleneckRecord ||')
 condition=base[start+3:base.index('{',start)].strip()
-clear=next(line.strip() for line in body_at(base,start).splitlines()
-           if 'setPintShuffleGrantCode' in line)
-start=queue.index('if (selectedBottleneck &&',queue.index('deltaShuffle.observe('))
+clear='\n'.join(line.strip() for line in body_at(base,start).splitlines()
+                if 'setPintShuffleGrantCode' in line or 'setPintMeanConnectionRate' in line)
+relay_start=queue.index('if (selectedBottleneck &&',queue.index('deltaShuffle.observe('))
+start=queue.index('if (selectedBottleneck && deltaShuffle.previousRoundShared',relay_start)
+relay=queue[relay_start:start]
 grant_condition=queue[start+3:queue.index('{',start)].strip()
 assign=body_at(queue,start)
 assign=assign[:assign.index('const double effectiveAllowance')]
@@ -31,6 +33,10 @@ constexpr bool mayHaveListeners(simsignal_t) { return false; }
 struct Record {
     double u=0;
     uint16_t grant=0;
+    double mean=0;
+    bool startup=false;
+    bool getInitialPhase()const{return startup;}
+    void setPintMeanConnectionRate(double value){mean=value;}
     constexpr double getPintUtilization()const{return u;}
     void setPintShuffleGrantCode(uint16_t code){grant=code;}
     void setPintShuffleBudgetClipped(bool) {}
@@ -42,8 +48,10 @@ void apply(Record& sample, delta::LinkShuffle& deltaShuffle, bool selectedBottle
            double mass, double u = .8, double connectionRate = 20, double deltaShuffleThreshold = .75) {{
     sample.u=u;
     auto& intData=sample;
+    auto& intTag=sample;
     const double deltaShuffleFraction = .05, bandwidthBytesPerSecond = 100;
     if (selectedBottleneck) {{{clear}}}
+    if (enabled) {{{relay}}}
     if (enabled && {grant_condition}) {{{assign}}}
 }}
 '''
@@ -60,6 +68,18 @@ bool checks(){
  link.observe(1,30,7);
  link.observe(1,50,8);
  link.beginRound(2,5);
+ t.startup=true;
+ apply(t,link,true,true,1,.5);
+ if(t.mean!=40 || t.grant!=0)return false;
+ apply(t,link,true,true,1,.98);
+ if(t.mean!=40 || t.grant!=0 || link.remainingPositiveRate!=5)return false;
+ apply(t,link,false,true,1,.99);
+ if(t.mean!=40)return false;
+ apply(t,link,true,true,1,.98,80);
+ if(t.mean!=40 || delta::decodeGrant(t.grant)!=-2.5)return false;
+ apply(t,link,true,false,1);
+ if(t.mean!=0 || t.grant!=0)return false;
+ t.startup=false;
  apply(t,link,true,true,1,.75);
  if(t.grant!=0 || link.remainingPositiveRate!=5)return false;
  apply(t,link,true,true,1,.95,20,.95);

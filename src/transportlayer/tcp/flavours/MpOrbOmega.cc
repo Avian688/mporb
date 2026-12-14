@@ -2,6 +2,7 @@
 #include "MpOrbOmega.h"
 #include "../MpOrbSubflowConnection.h"
 #include "../../../common/DeltaShuffle.h"
+#include "../../../common/OmegaStartup.h"
 #include "../../../../../mptcp/src/transportlayer/tcp/MpTcpConnection.h"
 #include "inet/transportlayer/tcp/Tcp.h"
 #include <algorithm>
@@ -9,7 +10,84 @@
 #include <limits>
 namespace inet { namespace tcp {
 Register_Class(MpOrbOmega);
+Register_Class(MpOrbOmegaStartup);
 Register_Class(MpOrbOmegaNonEdgeDisjoint);
+
+void MpOrbOmegaStartup::initialize()
+{
+    MpOrbOmega::initialize();
+    const auto rounds = conn->getTcpMain()->par("omegaStartupRounds").intValue();
+    if (rounds < 0 || rounds > std::numeric_limits<unsigned>::max())
+        throw cRuntimeError("omegaStartupRounds must be a nonnegative unsigned integer");
+    remainingRounds = static_cast<unsigned>(rounds);
+}
+
+void MpOrbOmegaStartup::processRexmitTimer(TcpEventCode& event)
+{
+    remainingRounds = 0;
+    MpOrbOmega::processRexmitTimer(event);
+}
+
+void MpOrbOmegaStartup::rackLossDetected()
+{
+    remainingRounds = 0;
+    MpOrbOmega::rackLossDetected();
+}
+
+double MpOrbOmegaStartup::measureInflight(const IntDataVec& data)
+{
+    startupSample = false;
+    const double u = MpOrbOmega::measureInflight(data);
+    if (!remainingRounds || data.empty() || u <= 0)
+        return u;
+    if (pathChanged || state->lossRecovery) {
+        remainingRounds = 0;
+        return u;
+    }
+    // Only use the mean on the ACK that supplied this PINT observation.
+    // The Delta grant serial alone would miss samples without a grant.
+    const auto& sample = data.front();
+    const uint32_t serial = sample.getPintShuffleSerial();
+    if (check_and_cast<MpOrbSubflowConnection *>(conn)->isDeltaGrantEcho() &&
+            sample.getPintInitialFlowCountCode() != 0 && canAdvertiseShuffle() &&
+            (!hasStartupSerial || delta::isNewerSerial(serial, lastStartupSerial))) {
+        lastStartupSerial = serial;
+        hasStartupSerial = true;
+        startupSample = true;
+        meanRate = sample.getPintMeanConnectionRate();
+    }
+    return u;
+}
+
+uint32_t MpOrbOmegaStartup::computeWnd(double u, bool updateWc)
+{
+    if (!updateWc || !remainingRounds)
+        return MpOrbOmega::computeWnd(u, updateWc);
+    --remainingRounds;
+    if (!startupSample || state->srtt <= SIMTIME_ZERO)
+        return MpOrbOmega::computeWnd(u, updateWc);
+
+    const double seconds = (smoothedEstimatedRtt > SIMTIME_ZERO ? smoothedEstimatedRtt : state->srtt).dbl();
+    const auto decision = omega::startupDecision(aggregateRate(nominalRate(state)), meanRate,
+            u, boostThreshold, state->bottBW, seconds, state->sharingFlows, state->initialPhaseSharingFlows,
+            state->eta, state->additiveIncreasePercent, state->prevWnd ? state->prevWnd : state->snd_cwnd);
+    if (decision.finished)
+        remainingRounds = 0;
+    const uint32_t ordinary = state->additiveIncrease;
+    state->additiveIncrease = std::max(ordinary, decision.increase);
+    const uint32_t window = MpOrbOmega::computeWnd(u, true);
+    state->additiveIncrease = ordinary;
+    if (window >= state->eta * state->bottBW * seconds / state->sharingFlows)
+        remainingRounds = 0;
+
+    static const auto meanSignal = cComponent::registerSignal("omegaStartupMeanRate");
+    static const auto weightSignal = cComponent::registerSignal("omegaStartupWeight");
+    static const auto increaseSignal = cComponent::registerSignal("omegaStartupIncrease");
+    conn->emit(meanSignal, 8 * meanRate);
+    conn->emit(weightSignal, decision.weight);
+    conn->emit(increaseSignal, static_cast<double>(decision.increase));
+    return window;
+}
 
 void MpOrbOmegaNonEdgeDisjoint::stampTelemetry(DeltaShuffleTag& tag, IntMetaData& sample)
 {

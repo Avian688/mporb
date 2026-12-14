@@ -25,6 +25,12 @@ simple MpOrbSubflowConnection extends SubflowConnection
         @statistic[mpOrbDeltaCorrection](title="Delta total-rate fairness correction"; source=mpOrbDeltaCorrection; unit=bps; record=vector; interpolationmode=none);
         @signal[omegaAdditionalIncrease](type=double; unit=B);
         @statistic[omegaAdditionalIncrease](record=vector; unit=B; interpolationmode=none);
+        @signal[omegaStartupMeanRate](type=double; unit=bps);
+        @statistic[omegaStartupMeanRate](record=vector; unit=bps; interpolationmode=none);
+        @signal[omegaStartupWeight](type=double);
+        @statistic[omegaStartupWeight](record=vector; interpolationmode=none);
+        @signal[omegaStartupIncrease](type=double; unit=B);
+        @statistic[omegaStartupIncrease](record=vector; unit=B; interpolationmode=none);
         @signal[mpOrbDeltaSubflowRate](type=double; unit=bps);
         @statistic[mpOrbDeltaSubflowRate](record=vector; unit=bps; interpolationmode=sample-hold);
         @signal[mpOrbDeltaConnectionRate](type=double; unit=bps);

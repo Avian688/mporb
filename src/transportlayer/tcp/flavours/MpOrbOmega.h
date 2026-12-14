@@ -5,12 +5,32 @@
 namespace inet { namespace tcp {
 // Delta plus a once-per-RTT underutilisation AI extension.
 class MpOrbOmega : public MpOrbDelta {
-  private:
+  protected:
     double boostThreshold = 0.75;
 
   public:
     void initialize() override;
     virtual uint32_t computeWnd(double u, bool updateWc) override;
+};
+
+// Advertise startup to PINT without entering OrbCC's independent growth mode.
+class MpOrbOmegaStartup : public MpOrbOmega {
+  private:
+    unsigned remainingRounds = 0;
+    double meanRate = 0;
+    bool startupSample = false;
+    uint32_t lastStartupSerial = 0;
+    bool hasStartupSerial = false;
+
+  protected:
+    void processRexmitTimer(TcpEventCode& event) override;
+    void rackLossDetected() override;
+
+  public:
+    void initialize() override;
+    bool getInitialPhase() override { return remainingRounds > 0; }
+    double measureInflight(const IntDataVec& data) override;
+    uint32_t computeWnd(double u, bool updateWc) override;
 };
 
 class MpOrbOmegaNonEdgeDisjoint : public MpOrbOmega {

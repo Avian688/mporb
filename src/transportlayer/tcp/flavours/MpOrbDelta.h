@@ -14,6 +14,7 @@ class MpOrbDelta : public MpOrbSemiCoupledAlpha {
     bool hasShuffleSerial = false;
     double pendingShuffleBytes = 0; // accumulated since the last committed window
     static double nominalRate(const OrbtcpStateVariables *subflowState);
+    double aggregateRate(double subflowRate) const;
   public:
     void initialize() override;
     bool canAdvertiseShuffle() const;

@@ -41,12 +41,8 @@ double MpOrbDelta::nominalRate(const OrbtcpStateVariables *subflowState)
     return subflowState->snd_cwnd / srtt;
 }
 
-void MpOrbDelta::stampTelemetry(DeltaShuffleTag& tag, IntMetaData& sample)
+double MpOrbDelta::aggregateRate(double subflowRate) const
 {
-    tag = DeltaShuffleTag();
-    sample.setPintShuffleSerial(++nextSerial);
-    sample.setPintShuffleGrantCode(0);
-    const double subflowRate = nominalRate(state);
     double connectionRate = 0;
     if (auto *meta = check_and_cast<MpOrbSubflowConnection *>(conn)->getMetaConnection()) {
         for (auto *sf : meta->getSubflows()) {
@@ -55,8 +51,17 @@ void MpOrbDelta::stampTelemetry(DeltaShuffleTag& tag, IntMetaData& sample)
                 connectionRate += nominalRate(static_cast<const OrbtcpStateVariables *>(sf->getState()));
         }
     }
+    return std::max(subflowRate, connectionRate);
+}
+
+void MpOrbDelta::stampTelemetry(DeltaShuffleTag& tag, IntMetaData& sample)
+{
+    tag = DeltaShuffleTag();
+    sample.setPintShuffleSerial(++nextSerial);
+    sample.setPintShuffleGrantCode(0);
+    const double subflowRate = nominalRate(state);
     tag.subflowRateCode = delta::encodeRate(subflowRate);
-    tag.connectionRateCode = delta::encodeRate(std::max(subflowRate, connectionRate));
+    tag.connectionRateCode = delta::encodeRate(aggregateRate(subflowRate));
     static const simsignal_t xSignal = cComponent::registerSignal("mpOrbDeltaSubflowRate");
     static const simsignal_t totalSignal = cComponent::registerSignal("mpOrbDeltaConnectionRate");
     conn->emit(xSignal, 8 * delta::decodeRate(tag.subflowRateCode));
