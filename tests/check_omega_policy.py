@@ -15,6 +15,7 @@ body=body.replace('std::isfinite(u)','(u == u && u < 1e300 && u > -1e300)')
 ned=(root/'src/transportlayer/tcp/MpOrb.ned').read_text()
 boost_default=re.search(r'omegaBoostThreshold\s*=\s*default\(([\d.]+)\)',ned).group(1)
 header=(root/'src/transportlayer/tcp/flavours/MpOrbOmega.h').read_text()
+cap=re.search(r'virtual double boostGainCap\(\) const \{ return ([\d.]+); \}',header).group(1)
 variant=re.search(r'class MpOrbOmegaBoost10 : public MpOrbOmega \{.*?\n\};',header,re.S).group()
 variant=variant.replace('double boostGainCap()', 'constexpr double boostGainCap()')
 stub=r'''
@@ -46,38 +47,38 @@ struct MpOrbDelta {
 };
 struct MpOrbOmega:MpOrbDelta {
  double boostThreshold=OMEGA_BOOST_DEFAULT;
- virtual constexpr double boostGainCap() const {return state->additiveIncreasePercent;}
+ virtual constexpr double boostGainCap() const {return OMEGA_CAP;}
  constexpr uint32_t computeWnd(double,bool);
 };
 '''
 checks=r'''
 constexpr bool boostAndRestore(){
  State s;Connection c;MpOrbOmega a; a.state=&s;a.conn=&c;
- // The uncapped 1800-byte increase falls to 1000 at the normal OrbCC gain of .05.
- if(a.computeWnd(.5,true)!=11400 || c.lastExtra!=500 || s.additiveIncrease!=500)return false;
+ // The boost is capped at 10% of the 20,000-byte fair window.
+ if(a.computeWnd(.25,true)!=12400 || c.lastExtra!=1500 || s.additiveIncrease!=500)return false;
  for(int i=0;i<100;++i) {
-  if(a.computeWnd(.5,false)!=8000 || a.parentAi!=500 || s.additiveIncrease!=500 || c.lastExtra!=500)
+  if(a.computeWnd(.25,false)!=8000 || a.parentAi!=500 || s.additiveIncrease!=500 || c.lastExtra!=1500)
    return false;
  }
  return a.calls==101 && a.fairness==400;
 }
 static_assert(boostAndRestore(),"Extra AI at commit only, no leak to fast ACKs, fairness preserved");
-constexpr bool configurableCap(){
+constexpr bool independentCap(){
  State s;Connection c;MpOrbOmega a; a.state=&s;a.conn=&c;
  s.additiveIncreasePercent=.03125;
- // The configured gain times the 20,000-byte fair window gives 625 bytes.
- return a.computeWnd(.5,true)==11025 && c.lastExtra==125 && s.additiveIncrease==500;
+ return a.computeWnd(.25,true)==12400 && c.lastExtra==1500 && s.additiveIncrease==500;
 }
-static_assert(configurableCap(),"Omega follows the configured normal OrbCC AI gain");
-constexpr bool tenPercentCap(){
+static_assert(independentCap(),"Omega's boost cap is independent of the normal OrbCC AI gain");
+constexpr bool higherCap(){
  State s;Connection c;WindowUpdate trace;MpOrbOmegaBoost10 a;
  a.state=&s;a.conn=&c;a.windowUpdate=&trace;
- if(a.computeWnd(.25,true)!=12400 || trace.omegaProposed!=2000 || c.lastExtra!=1500)return false;
+ // The higher cap allows the full tapered gain of 0.19 at U=0.
+ if(a.computeWnd(0,true)!=14200 || trace.omegaProposed!=3800 || c.lastExtra!=3300)return false;
  if(a.computeWnd(.25,false)!=8000 || a.parentAi!=500 || s.additiveIncreasePercent!=.05)return false;
  if(a.computeWnd(.749999,true)!=11200 || c.lastExtra!=300)return false;
  return a.computeWnd(.95,true)==10900 && c.lastExtra==0 && s.additiveIncrease==500;
 }
-static_assert(tenPercentCap(),"The variant changes the cap while preserving the taper, gate and normal AI");
+static_assert(higherCap(),"The variant changes the cap while preserving the taper, gate and normal AI");
 constexpr bool boundaryAndStartup(){
  State s;Connection c;MpOrbOmega a; a.state=&s;a.conn=&c;
  a.boostThreshold=.75;
@@ -124,8 +125,8 @@ constexpr bool traceCandidate() {
  State s;Connection c;WindowUpdate trace;MpOrbOmega a;
  a.state=&s;a.conn=&c;a.windowUpdate=&trace;
  a.boostThreshold=.75;
- if(a.computeWnd(.5,true)!=11400 || trace.omegaProposed!=1000)return false;
- if(a.computeWnd(.5,false)!=8000 || trace.omegaProposed!=1000)return false;
+ if(a.computeWnd(.25,true)!=12400 || trace.omegaProposed!=2000)return false;
+ if(a.computeWnd(.25,false)!=8000 || trace.omegaProposed!=2000)return false;
  return a.computeWnd(.75,true)==10900 && trace.omegaProposed==0;
 }
 static_assert(traceCandidate(),"Only commits replace the traced boost candidate");
@@ -141,6 +142,7 @@ static_assert(rttScaling(),"Double RTT doubles fast AI bytes: the same nominal r
 
 '''
 with tempfile.TemporaryDirectory(prefix='omega-check-') as temp:
- p=Path(temp)/'check.cc';p.write_text(stub.replace('OMEGA_BOOST_DEFAULT',boost_default)+variant+'\n'+body+checks)
+ p=Path(temp)/'check.cc'
+ p.write_text(stub.replace('OMEGA_BOOST_DEFAULT',boost_default).replace('OMEGA_CAP',cap)+variant+'\n'+body+checks)
  subprocess.run(['clang++','-std=c++20','-fsyntax-only',str(p)],check=True)
 print('Omega actual-method checks passed; parent stub only, no simulation.')

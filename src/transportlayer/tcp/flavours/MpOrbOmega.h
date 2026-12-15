@@ -7,13 +7,14 @@ namespace inet { namespace tcp {
 class MpOrbOmega : public MpOrbDelta {
   protected:
     double boostThreshold = 0.75;
-    virtual double boostGainCap() const { return state->additiveIncreasePercent; }
+    virtual double boostGainCap() const { return 0.10; }
 
   public:
     void initialize() override;
     virtual uint32_t computeWnd(double u, bool updateWc) override;
 };
 
+// Retain the registered name used by existing experiment configurations.
 class MpOrbOmegaBoost10 : public MpOrbOmega {
   protected:
     double boostGainCap() const override { return 0.20; }

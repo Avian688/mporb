@@ -15,11 +15,10 @@ bytes/s. Omega computes the following values.
 The default `omegaBoostThreshold` is `0.95`, the OrbCC utilisation target.
 The boost tapers to zero as `U` approaches `0.95` and applies only if it exceeds
 Alpha's increase. Set `omegaBoostThreshold` to `0.75` to reproduce the earlier gate.
-Omega uses `additiveIncreasePercent` as the boost gain cap. Its default of
-`0.05` limits the fast candidate to the normal OrbCC additive increase for
-the same fair share and RTT. The opt-in `MpOrbOmegaBoost10` controller raises
-the boost gain cap to `0.10` and uses the same taper, eligibility checks and
-normal OrbCC and Alpha increases.
+Omega caps the boost gain at `0.10`. The registered `MpOrbOmegaBoost10`
+variant has a `0.20` cap and uses the same taper, which reaches `0.19` at
+`U = 0`. The normal OrbCC and Alpha increases use `additiveIncreasePercent`
+independently of the boost cap.
 
 RTT is the same `rtt` value OrbCC uses to calculate its additive-increase bytes.
 During that commit the parent sees max(AlphaAI, fastWindowIncrease). The original
