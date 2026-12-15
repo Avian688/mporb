@@ -7,10 +7,16 @@ namespace inet { namespace tcp {
 class MpOrbOmega : public MpOrbDelta {
   protected:
     double boostThreshold = 0.75;
+    virtual double boostGainCap() const { return state->additiveIncreasePercent; }
 
   public:
     void initialize() override;
     virtual uint32_t computeWnd(double u, bool updateWc) override;
+};
+
+class MpOrbOmegaBoost10 : public MpOrbOmega {
+  protected:
+    double boostGainCap() const override { return 0.10; }
 };
 
 // Advertise startup to PINT without entering OrbCC's independent growth mode.

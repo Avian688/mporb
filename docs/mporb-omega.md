@@ -8,15 +8,18 @@ a positive bottleneck sharing count `N`, a positive `RTT` and inactive PINT
 startup flags. `B/N` is the maximum-path-U bottleneck's fair share in payload
 bytes/s. Omega computes the following values.
 
-    gain = min(0.2 * (0.95 - U), additiveIncreasePercent)
+    gain = min(0.2 * (0.95 - U), boostGainCap)
     fastWindowIncrease = gain * (B/N) * RTT
     appliedAI = max(AlphaAI, fastWindowIncrease)
 
 The default `omegaBoostThreshold` is `0.95`, the OrbCC utilisation target.
 The boost tapers to zero as `U` approaches `0.95` and applies only if it exceeds
 Alpha's increase. Set `omegaBoostThreshold` to `0.75` to reproduce the earlier gate.
-The `additiveIncreasePercent` cap limits the fast candidate to the normal OrbCC
-additive increase for the same fair share and RTT. The default cap is `0.05`.
+Omega uses `additiveIncreasePercent` as the boost gain cap. Its default of
+`0.05` limits the fast candidate to the normal OrbCC additive increase for
+the same fair share and RTT. The opt-in `MpOrbOmegaBoost10` controller raises
+the boost gain cap to `0.10` and uses the same taper, eligibility checks and
+normal OrbCC and Alpha increases.
 
 RTT is the same `rtt` value OrbCC uses to calculate its additive-increase bytes.
 During that commit the parent sees max(AlphaAI, fastWindowIncrease). The original
@@ -40,7 +43,7 @@ to window bytes using sRTT and accumulates it for the next RTT commit.
 
 Every new PINT winner clears the earlier grant, including a plain `PintQueue`.
 A winner with shuffling enabled can write a new grant when its reported `U`
-exceeds `deltaShuffleThreshold` (default `0.75`) and at least two distinct
+exceeds `deltaShuffleThreshold` (default `0.90`) and at least two distinct
 connections contributed to its previous round. Each queue has separate positive
 and negative budgets, each defaulting to 10% of link capacity per round. It rounds
 the grant toward zero and debits the encoded amount. Set `deltaShuffleFraction`

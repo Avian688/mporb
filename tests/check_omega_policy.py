@@ -14,6 +14,9 @@ body=body.replace('static const simsignal_t signal = cComponent::registerSignal(
 body=body.replace('std::isfinite(u)','(u == u && u < 1e300 && u > -1e300)')
 ned=(root/'src/transportlayer/tcp/MpOrb.ned').read_text()
 boost_default=re.search(r'omegaBoostThreshold\s*=\s*default\(([\d.]+)\)',ned).group(1)
+header=(root/'src/transportlayer/tcp/flavours/MpOrbOmega.h').read_text()
+variant=re.search(r'class MpOrbOmegaBoost10 : public MpOrbOmega \{.*?\n\};',header,re.S).group()
+variant=variant.replace('double boostGainCap()', 'constexpr double boostGainCap()')
 stub=r'''
 #include <algorithm>
 #include <cstdint>
@@ -43,6 +46,7 @@ struct MpOrbDelta {
 };
 struct MpOrbOmega:MpOrbDelta {
  double boostThreshold=OMEGA_BOOST_DEFAULT;
+ virtual constexpr double boostGainCap() const {return state->additiveIncreasePercent;}
  constexpr uint32_t computeWnd(double,bool);
 };
 '''
@@ -65,6 +69,15 @@ constexpr bool configurableCap(){
  return a.computeWnd(.5,true)==11025 && c.lastExtra==125 && s.additiveIncrease==500;
 }
 static_assert(configurableCap(),"Omega follows the configured normal OrbCC AI gain");
+constexpr bool tenPercentCap(){
+ State s;Connection c;WindowUpdate trace;MpOrbOmegaBoost10 a;
+ a.state=&s;a.conn=&c;a.windowUpdate=&trace;
+ if(a.computeWnd(.25,true)!=12400 || trace.omegaProposed!=2000 || c.lastExtra!=1500)return false;
+ if(a.computeWnd(.25,false)!=8000 || a.parentAi!=500 || s.additiveIncreasePercent!=.05)return false;
+ if(a.computeWnd(.749999,true)!=11200 || c.lastExtra!=300)return false;
+ return a.computeWnd(.95,true)==10900 && c.lastExtra==0 && s.additiveIncrease==500;
+}
+static_assert(tenPercentCap(),"The variant changes the cap while preserving the taper, gate and normal AI");
 constexpr bool boundaryAndStartup(){
  State s;Connection c;MpOrbOmega a; a.state=&s;a.conn=&c;
  a.boostThreshold=.75;
@@ -128,6 +141,6 @@ static_assert(rttScaling(),"Double RTT doubles fast AI bytes: the same nominal r
 
 '''
 with tempfile.TemporaryDirectory(prefix='omega-check-') as temp:
- p=Path(temp)/'check.cc';p.write_text(stub.replace('OMEGA_BOOST_DEFAULT',boost_default)+body+checks)
- subprocess.run(['clang++','-std=c++17','-fsyntax-only',str(p)],check=True)
+ p=Path(temp)/'check.cc';p.write_text(stub.replace('OMEGA_BOOST_DEFAULT',boost_default)+variant+'\n'+body+checks)
+ subprocess.run(['clang++','-std=c++20','-fsyntax-only',str(p)],check=True)
 print('Omega actual-method checks passed; parent stub only, no simulation.')

@@ -10,6 +10,7 @@
 #include <limits>
 namespace inet { namespace tcp {
 Register_Class(MpOrbOmega);
+Register_Class(MpOrbOmegaBoost10);
 Register_Class(MpOrbOmegaStartup);
 Register_Class(MpOrbOmegaNonEdgeDisjoint);
 
@@ -163,7 +164,7 @@ uint32_t MpOrbOmega::computeWnd(double u, bool updateWc)
             state->sharingFlows > 0 && rtt > SIMTIME_ZERO) {
         const double fairWindow = (static_cast<double>(state->bottBW) /
                 state->sharingFlows) * rtt.dbl();
-        const double gain = std::min(0.2 * (0.95 - u), state->additiveIncreasePercent);
+        const double gain = std::min(0.2 * (0.95 - u), boostGainCap());
         const double fastAi = gain * fairWindow;
         if (windowUpdate)
             windowUpdate->omegaProposed = fastAi;

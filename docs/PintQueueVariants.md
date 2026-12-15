@@ -6,7 +6,7 @@ delay. It contains no Delta counters, timer, parameters or signals.
 
 `mporb.queueing.queue.MpOrbDeltaQueue` extends the normal telemetry hook with
 aggregate packet-mass and connection-rate measurements. The current PINT winner
-can grant a correction when its reported `U` exceeds 0.75 and at least two
+can grant a correction when its reported `U` exceeds 0.90 by default and at least two
 distinct connections contributed to the previous shuffle round. It computes the
 correction from that round's mean rate and caps it against its remaining budget
 for that sign.

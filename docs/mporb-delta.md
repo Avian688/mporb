@@ -31,7 +31,7 @@ to the queue's avgRTT, sampled and frozen at each boundary. The
 previous population. Measurement continues whenever shuffling is enabled.
 
 A selected bottleneck grants shuffling when its reported `U` exceeds
-`deltaShuffleThreshold` (default 0.75) and at least two connections contributed
+`deltaShuffleThreshold` (default 0.90) and at least two connections contributed
 to its previous round. It computes the
 request locally.
 

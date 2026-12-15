@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Compile the actual bottleneck selection and feedback assignment blocks."""
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 root=Path(__file__).resolve().parents[1]
 base=(root.parent/'orbtcp/src/queueing/queue/PintQueue.cc').read_text()
 queue=(root/'src/queueing/queue/MpOrbDeltaQueue.cc').read_text()
+ned=(root/'src/queueing/queue/MpOrbDeltaQueue.ned').read_text()
+default_threshold=re.search(r'deltaShuffleThreshold\s*=\s*default\(([\d.]+)\)',ned).group(1)
 def body_at(s,start):
  opening=s.index('{',start);i=opening+1;depth=1
  while depth:
@@ -82,9 +85,9 @@ bool checks(){
  t.startup=false;
  apply(t,link,true,true,1,.75);
  if(t.grant!=0 || link.remainingPositiveRate!=5)return false;
- apply(t,link,true,true,1,.95,20,.95);
+ apply(t,link,true,true,1,.90,20,DEFAULT_SHUFFLE_THRESHOLD);
  if(t.grant!=0 || link.remainingPositiveRate!=5)return false;
- apply(t,link,true,true,1,.96,20,.95);
+ apply(t,link,true,true,1,.91,20,DEFAULT_SHUFFLE_THRESHOLD);
  if(delta::decodeGrant(t.grant)!=1.25 || link.remainingPositiveRate!=3.75)return false;
  link.observe(1,30,7);
  link.observe(1,50,8);
@@ -119,7 +122,7 @@ sender=(root/'src/transportlayer/tcp/flavours/MpOrbDelta.cc').read_text()
 assert 'isDeltaGrantEcho()' in sender
 assert 'delta::isNewerSerial(data.front().getPintShuffleSerial(), lastShuffleSerial)' in sender
 with tempfile.TemporaryDirectory(prefix='delta-bottleneck-check-') as tmp:
- p=Path(tmp)/'check.cc';p.write_text(source)
+ p=Path(tmp)/'check.cc';p.write_text(source.replace('DEFAULT_SHUFFLE_THRESHOLD',default_threshold))
  executable=p.with_suffix('')
  subprocess.run(['clang++','-std=c++17','-I'+str(root/'src/common'),str(p),'-o',str(executable)],check=True)
  subprocess.run([str(executable)],check=True)
