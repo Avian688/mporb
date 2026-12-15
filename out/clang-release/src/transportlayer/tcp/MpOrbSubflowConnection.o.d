@@ -115,8 +115,14 @@
   transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/flavours/../../../../../tcpPaced/src/transportlayer/tcp/flavours/TcpPacedFamily.h \
   transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/../../common/DataSequenceNumberTag_m.h \
   transportlayer/tcp/../../../../orbtcp/src/common/IntTag_m.h \
+  transportlayer/tcp/MpOrbUtilizationScheduler.h \
+  transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/MpTcpPacketScheduler.h \
   transportlayer/tcp/../../../../orbtcp/src/common/PintSenderTelemetry.h \
   transportlayer/tcp/../../../../orbtcp/src/common/PintQueueingDelay.h \
+  transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/MpTcpConnection.h \
+  ../../inet4.5/src/inet/common/socket/SocketMap.h \
+  ../../inet4.5/src/inet/common/socket/ISocket.h \
+  transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/MpTcpFlowScheduler.h \
   transportlayer/tcp/flavours/MpOrbDelta.h \
   transportlayer/tcp/flavours/MpOrbSemiCoupledAlpha.h \
   transportlayer/tcp/flavours/MpOrbSemiCoupledBase.h \
@@ -247,8 +253,14 @@ transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/flavours/MpTcpFamily
 transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/flavours/../../../../../tcpPaced/src/transportlayer/tcp/flavours/TcpPacedFamily.h:
 transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/../../common/DataSequenceNumberTag_m.h:
 transportlayer/tcp/../../../../orbtcp/src/common/IntTag_m.h:
+transportlayer/tcp/MpOrbUtilizationScheduler.h:
+transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/MpTcpPacketScheduler.h:
 transportlayer/tcp/../../../../orbtcp/src/common/PintSenderTelemetry.h:
 transportlayer/tcp/../../../../orbtcp/src/common/PintQueueingDelay.h:
+transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/MpTcpConnection.h:
+../../inet4.5/src/inet/common/socket/SocketMap.h:
+../../inet4.5/src/inet/common/socket/ISocket.h:
+transportlayer/tcp/../../../../mptcp/src/transportlayer/tcp/MpTcpFlowScheduler.h:
 transportlayer/tcp/flavours/MpOrbDelta.h:
 transportlayer/tcp/flavours/MpOrbSemiCoupledAlpha.h:
 transportlayer/tcp/flavours/MpOrbSemiCoupledBase.h:
