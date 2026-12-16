@@ -20,6 +20,7 @@ void MpOrbDeltaQueue::initialize(int stage)
         return;
     deltaIntervalOverride = par("deltaShuffleInterval");
     deltaShuffleFraction = par("deltaShuffleFraction");
+    deltaGrantStarters = par("deltaGrantStarters");
     deltaShuffleThreshold = par("deltaShuffleThreshold");
     deltaRateFloor = par("deltaRateFloor").doubleValue() / 8;
     if (deltaIntervalOverride < SIMTIME_ZERO || !std::isfinite(deltaShuffleFraction) ||
@@ -85,7 +86,7 @@ void MpOrbDeltaQueue::processTelemetryExtension(const Ptr<tcp::TcpHeader>& tcpHe
     auto& sample = intTag.getIntDataForUpdate().front();
     // OmegaStartup advertises immediately. Relay the last shared round even
     // when utilisation is too low for a grant. A lone sender is not a peer.
-    if (selectedBottleneck && intTag.getInitialPhase() && deltaShuffle.previousRoundShared)
+    if (selectedBottleneck && !deltaGrantStarters && intTag.getInitialPhase() && deltaShuffle.previousRoundShared)
         sample.setPintMeanConnectionRate(deltaShuffle.previousMeanRate);
     if (selectedBottleneck && deltaShuffle.previousRoundShared &&
             sample.getPintUtilization() > deltaShuffleThreshold) {
@@ -93,9 +94,9 @@ void MpOrbDeltaQueue::processTelemetryExtension(const Ptr<tcp::TcpHeader>& tcpHe
         const double allowance = deltaShuffle.previousMass > 0 ?
                 deltaShuffleFraction * bandwidthBytesPerSecond / deltaShuffle.previousMass : 0;
         const double correction = delta::rateCorrection(mass, allowance, connectionRate, meanRate);
-        // Startup already rewards a rate deficit. Leave the positive budget
+        // Weighted OmegaStartup already rewards a rate deficit. Leave the positive budget
         // available to other connections, but still issue negative grants.
-        if (intTag.getInitialPhase() && correction > 0)
+        if (!deltaGrantStarters && intTag.getInitialPhase() && correction > 0)
             return;
         if (!std::isfinite(correction))
             throw cRuntimeError("Invalid Delta fairness feedback");

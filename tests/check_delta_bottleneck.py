@@ -48,7 +48,8 @@ struct Record {
 source+='constexpr bool selected(bool hasBottleneckRecord,double decodedUtilization,double localFairShare,double currentFairShare,Record intData){return '+condition+';}\n'
 source+=f'''
 void apply(Record& sample, delta::LinkShuffle& deltaShuffle, bool selectedBottleneck, bool enabled,
-           double mass, double u = .8, double connectionRate = 20, double deltaShuffleThreshold = .75) {{
+           double mass, double u = .8, double connectionRate = 20, double deltaShuffleThreshold = .75,
+           bool deltaGrantStarters = false) {{
     sample.u=u;
     auto& intData=sample;
     auto& intTag=sample;
@@ -82,6 +83,14 @@ bool checks(){
  if(t.mean!=40 || delta::decodeGrant(t.grant)!=-2.5)return false;
  apply(t,link,true,false,1);
  if(t.mean!=0 || t.grant!=0)return false;
+ // OmegaPlus uses the shared budget directly and never needs the mean on the ACK.
+ auto plus=link;
+ apply(t,plus,true,true,1,.90,20,.90,true);
+ if(t.mean!=0 || t.grant!=0)return false;
+ apply(t,plus,true,true,1,.91,20,.90,true);
+ if(t.mean!=0 || delta::decodeGrant(t.grant)!=1.25 || plus.remainingPositiveRate!=3.75)return false;
+ apply(t,plus,true,true,1,.99,80,.90,true);
+ if(t.mean!=0 || delta::decodeGrant(t.grant)!=-2.5)return false;
  t.startup=false;
  apply(t,link,true,true,1,.75);
  if(t.grant!=0 || link.remainingPositiveRate!=5)return false;

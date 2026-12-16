@@ -13,6 +13,7 @@ class MpOrbDeltaQueue : public PintQueue {
     simtime_t deltaIntervalOverride; // 0 selects the queue's average RTT.
     void startDeltaShuffleRound();
     double deltaShuffleFraction = 0, deltaRateFloor = 0;
+    bool deltaGrantStarters = false;
     double deltaShuffleThreshold = 0.90;
     virtual void initialize(int stage) override;
     virtual void handleMessage(cMessage *message) override;

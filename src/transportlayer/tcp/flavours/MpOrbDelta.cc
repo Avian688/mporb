@@ -109,9 +109,11 @@ uint32_t MpOrbDelta::computeWnd(double u, bool updateWc)
     const double wholeBytes = std::trunc(pendingShuffleBytes);
     if (windowUpdate)
         windowUpdate->deltaPendingWholeBytes = wholeBytes;
-    const uint32_t window = static_cast<uint32_t>(std::clamp(orbWindow + wholeBytes,
+    uint32_t window = static_cast<uint32_t>(std::clamp(orbWindow + wholeBytes,
             static_cast<double>(state->snd_mss),
             static_cast<double>(std::numeric_limits<uint32_t>::max())));
+    if (gateShuffleGrowth && window > state->snd_cwnd)
+        window = std::max(state->snd_mss, limitCwndGrowth(window, isCwndLimited()));
     // Apply and consume once at OrbCC's normal RTT-paced commit.
     state->prevWnd = window;
     pendingShuffleBytes -= wholeBytes; // keep sub-byte rounding only

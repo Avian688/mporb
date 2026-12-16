@@ -11,8 +11,87 @@
 namespace inet { namespace tcp {
 Register_Class(MpOrbOmega);
 Register_Class(MpOrbOmegaBoost10);
+Register_Class(MpOrbOmegaPlus);
 Register_Class(MpOrbOmegaStartup);
 Register_Class(MpOrbOmegaNonEdgeDisjoint);
+
+void MpOrbOmegaPlus::initialize()
+{
+    MpOrbDelta::initialize();
+    gateShuffleGrowth = true;
+    auto *tcp = conn->getTcpMain();
+    jumpStart = tcp->par("omegaJumpStart").doubleValue();
+    reclaimGain = tcp->par("omegaReclaimGain").doubleValue();
+    reclaimCap = tcp->par("omegaReclaimCap").doubleValue();
+    for (double fraction : {jumpStart, reclaimGain, reclaimCap})
+        if (!std::isfinite(fraction) || fraction < 0 || fraction > 1)
+            throw cRuntimeError("OmegaPlus growth fractions must be in [0, 1]");
+}
+
+void MpOrbOmegaPlus::processRexmitTimer(TcpEventCode& event)
+{
+    starting = false;
+    MpOrbDelta::processRexmitTimer(event);
+}
+
+void MpOrbOmegaPlus::rackLossDetected()
+{
+    starting = false;
+    MpOrbDelta::rackLossDetected();
+}
+
+double MpOrbOmegaPlus::measureInflight(const IntDataVec& data)
+{
+    const double u = MpOrbDelta::measureInflight(data);
+    if (pathChanged || state->lossRecovery)
+        starting = false;
+    // PINT returns the old U and invalidates bottleneckId on a digest change.
+    // Resume reclaim on the next valid echo, without a handover cooldown.
+    freshFeedback = u > 0 && bottleneckId >= 0 &&
+            check_and_cast<MpOrbSubflowConnection *>(conn)->isDeltaGrantEcho();
+    return u;
+}
+
+uint32_t MpOrbOmegaPlus::computeWnd(double u, bool updateWc)
+{
+    // The inherited reaction timer permits one commit per RTT. Fast ACKs
+    // keep Alpha and local congestion response, without spending Delta.
+    if (!updateWc)
+        return MpOrbDelta::computeWnd(u, false);
+
+    const uint32_t committed = state->prevWnd ? state->prevWnd : state->snd_cwnd;
+    const double target = state->eta;
+    double proposal = 0;
+    double ceiling = 0;
+    if (freshFeedback && std::isfinite(u) && u > 0) {
+        if (starting) {
+            const double seconds = (smoothedEstimatedRtt > SIMTIME_ZERO ? smoothedEstimatedRtt : state->srtt).dbl();
+            const double bdp = state->bottBW * seconds;
+            if (bdp > 0 && state->sharingFlows > 0) {
+                ceiling = target * bdp / state->sharingFlows;
+                if (u < target && state->initialPhaseSharingFlows > 0)
+                    proposal = std::min(std::max(0.0, ceiling - committed),
+                            jumpStart * (target - u) * bdp / state->initialPhaseSharingFlows);
+            }
+        }
+        else if (u < target)
+            proposal = committed * std::min(reclaimGain * (target / u - 1), reclaimCap);
+    }
+    if (windowUpdate)
+        windowUpdate->omegaProposed = proposal;
+    const uint32_t alpha = state->additiveIncrease;
+    const uint32_t increase = std::max(alpha, static_cast<uint32_t>(std::min(proposal,
+            static_cast<double>(std::numeric_limits<uint32_t>::max()))));
+    state->additiveIncrease = increase;
+    const uint32_t window = MpOrbDelta::computeWnd(u, true);
+    state->additiveIncrease = alpha;
+    // Delta can take a starter over the limit even on a fully used link.
+    if (ceiling > 0 && std::max(committed, window) >= std::floor(ceiling))
+        starting = false;
+    static const simsignal_t signal = cComponent::registerSignal("omegaAdditionalIncrease");
+    conn->emit(signal, increase - alpha);
+    return window;
+}
 
 void MpOrbOmegaStartup::initialize()
 {

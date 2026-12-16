@@ -30,6 +30,9 @@ simple MpOrb extends MpTcp
         double omegaBoostTarget = default(0.95); // Taper endpoint, independent of historical admission gates
         double omegaBoostSlope = default(0.2);
         bool omegaBoostFlat = default(false); // Use the gain cap throughout the eligible U range
+        double omegaJumpStart = default(0.3); // OmegaPlus fraction of spare BDP split among starters
+        double omegaReclaimGain = default(0.3);
+        double omegaReclaimCap = default(0.5); // Fraction of the last committed window
         int omegaStartupRounds = default(20); // Maximum RTT-paced commits per OmegaStartup subflow
         int deltaMinAckedBytes = default(0); // Meta-level payload bytes required before advertising Delta rates
         double eta = default(0.95);

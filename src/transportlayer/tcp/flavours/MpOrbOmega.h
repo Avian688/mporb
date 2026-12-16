@@ -23,6 +23,24 @@ class MpOrbOmegaBoost10 : public MpOrbOmega {
     double boostGainCap() const override { return 0.20; }
 };
 
+// Use Alpha and Delta directly. Omega's fair-window boost never runs here.
+class MpOrbOmegaPlus : public MpOrbDelta {
+  private:
+    bool starting = true;
+    bool freshFeedback = false;
+    double jumpStart = 0.3, reclaimGain = 0.3, reclaimCap = 0.5;
+
+  protected:
+    void processRexmitTimer(TcpEventCode& event) override;
+    void rackLossDetected() override;
+
+  public:
+    void initialize() override;
+    bool getInitialPhase() override { return starting; }
+    double measureInflight(const IntDataVec& data) override;
+    uint32_t computeWnd(double u, bool updateWc) override;
+};
+
 // Advertise startup to PINT without entering OrbCC's independent growth mode.
 class MpOrbOmegaStartup : public MpOrbOmega {
   private:

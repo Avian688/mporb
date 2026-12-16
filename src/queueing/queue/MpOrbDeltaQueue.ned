@@ -13,6 +13,7 @@ simple MpOrbDeltaQueue extends PintQueue
         @statistic[mpOrbDeltaRoundInterval](record=vector; unit=s; interpolationmode=sample-hold);
         // 0 selects avgRTT, sampled and frozen at each round boundary.
         double deltaShuffleInterval @unit(s) = default(0s);
+        bool deltaGrantStarters = default(false); // Simple startup accepts both signs without mean feedback
         double deltaShuffleFraction = default(0.10); // coefficient scale and per-sign round budget fraction
         double deltaShuffleThreshold = default(0.90); // grant only above this reported U
         double deltaRateFloor @unit(bps) = default(8kbps); // floor for packet mass L/(x*T)

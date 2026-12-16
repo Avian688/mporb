@@ -45,6 +45,9 @@ struct MpOrbSemiCoupledAlpha {
     }
 };
 struct MpOrbDelta:MpOrbSemiCoupledAlpha {
+    bool gateShuffleGrowth=false;
+    constexpr bool isCwndLimited() const { return false; }
+    constexpr uint32_t limitCwndGrowth(uint32_t w,bool limited) const {return limited?w:std::min(w,state->snd_cwnd);}
     double pendingShuffleBytes=0;
     WindowUpdate *windowUpdate=nullptr;
     Connection *conn;
@@ -76,6 +79,15 @@ static_assert(onceOnly(-1000.75,9000),"Negative shuffle must not repeatedly coll
 static_assert(onceOnly(1000.75,11000),"Positive shuffle is also applied only at commit");
 static_assert(onceOnly(-50000,1000),"Window floor is retained and clipped shuffle is consumed");
 static_assert(onceOnly(0,10000),"Disabled shuffle keeps the Alpha baseline result");
+constexpr bool gatedShuffle(){
+    State s;Connection sink;MpOrbDelta a(&s,&sink);
+    a.gateShuffleGrowth=true;
+    a.pendingShuffleBytes=1000;
+    if(a.computeWnd(.8,true)!=10000 || a.pendingShuffleBytes!=0)return false;
+    a.pendingShuffleBytes=-500;
+    return a.computeWnd(.8,true)==9500;
+}
+static_assert(gatedShuffle(),"OmegaPlus gates positive growth but preserves cuts");
 constexpr bool fastMdStillRuns(){
     State s;Connection sink;MpOrbDelta a(&s,&sink);
     a.pendingShuffleBytes=-1000;

@@ -12,6 +12,7 @@ class MpOrbDelta : public MpOrbSemiCoupledAlpha {
   protected:
     uint32_t nextSerial = 0, lastShuffleSerial = 0;
     bool hasShuffleSerial = false;
+    bool gateShuffleGrowth = false; // OmegaPlus also gates the final corrected window
     double pendingShuffleBytes = 0; // accumulated since the last committed window
     static double nominalRate(const OrbtcpStateVariables *subflowState);
     double aggregateRate(double subflowRate) const;
