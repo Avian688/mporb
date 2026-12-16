@@ -27,6 +27,9 @@ simple MpOrb extends MpTcp
         int sharingFlows = default(2);
         double additiveIncreasePercent = default(0.05);
         double omegaBoostThreshold = default(0.95);
+        double omegaBoostTarget = default(0.95); // Taper endpoint, independent of historical admission gates
+        double omegaBoostSlope = default(0.2);
+        bool omegaBoostFlat = default(false); // Use the gain cap throughout the eligible U range
         int omegaStartupRounds = default(20); // Maximum RTT-paced commits per OmegaStartup subflow
         int deltaMinAckedBytes = default(0); // Meta-level payload bytes required before advertising Delta rates
         double eta = default(0.95);

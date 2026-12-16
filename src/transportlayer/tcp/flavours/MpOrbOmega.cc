@@ -148,6 +148,13 @@ void MpOrbOmega::initialize()
 {
     MpOrbDelta::initialize();
     boostThreshold = conn->getTcpMain()->par("omegaBoostThreshold").doubleValue();
+    boostTarget = conn->getTcpMain()->par("omegaBoostTarget").doubleValue();
+    if (!std::isfinite(boostTarget) || boostTarget < boostThreshold || boostTarget > 0.95)
+        throw cRuntimeError("omegaBoostTarget must be between omegaBoostThreshold and 0.95");
+    boostSlope = conn->getTcpMain()->par("omegaBoostSlope").doubleValue();
+    boostFlat = conn->getTcpMain()->par("omegaBoostFlat").boolValue();
+    if (!std::isfinite(boostSlope) || boostSlope < 0)
+        throw cRuntimeError("omegaBoostSlope must be finite and nonnegative");
     if (!std::isfinite(boostThreshold) || boostThreshold < 0 || boostThreshold > 0.95)
         throw cRuntimeError("omegaBoostThreshold must be between 0 and 0.95");
 }
@@ -164,7 +171,7 @@ uint32_t MpOrbOmega::computeWnd(double u, bool updateWc)
             state->sharingFlows > 0 && rtt > SIMTIME_ZERO) {
         const double fairWindow = (static_cast<double>(state->bottBW) /
                 state->sharingFlows) * rtt.dbl();
-        const double gain = std::min(0.2 * (0.95 - u), boostGainCap());
+        const double gain = boostFlat ? boostGainCap() : std::min(boostSlope * (boostTarget - u), boostGainCap());
         const double fastAi = gain * fairWindow;
         if (windowUpdate)
             windowUpdate->omegaProposed = fastAi;

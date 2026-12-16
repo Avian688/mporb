@@ -7,6 +7,9 @@ namespace inet { namespace tcp {
 class MpOrbOmega : public MpOrbDelta {
   protected:
     double boostThreshold = 0.75;
+    double boostTarget = 0.95;
+    double boostSlope = 0.2;
+    bool boostFlat = false;
     virtual double boostGainCap() const { return 0.10; }
 
   public:

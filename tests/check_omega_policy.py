@@ -47,11 +47,35 @@ struct MpOrbDelta {
 };
 struct MpOrbOmega:MpOrbDelta {
  double boostThreshold=OMEGA_BOOST_DEFAULT;
+ double boostTarget=.95;
+ double boostSlope=.2;
+ bool boostFlat=false;
  virtual constexpr double boostGainCap() const {return OMEGA_CAP;}
  constexpr uint32_t computeWnd(double,bool);
 };
 '''
 checks=r'''
+constexpr bool boostAblation(){
+ State s;Connection c;WindowUpdate trace;MpOrbOmega a;
+ a.state=&s;a.conn=&c;a.windowUpdate=&trace;
+ a.boostTarget=a.boostThreshold=.90;
+ a.computeWnd(.8,true);
+ if(trace.omegaProposed<399.99 || trace.omegaProposed>400.01 || c.lastExtra!=0)return false;
+ a.boostSlope=.4;
+ a.computeWnd(.8,true);
+ if(trace.omegaProposed<799.99 || trace.omegaProposed>800.01 || c.lastExtra<299)return false;
+ a.computeWnd(.90,true);
+ if(trace.omegaProposed!=0 || c.lastExtra!=0)return false;
+ a.computeWnd(.5,true);
+ if(trace.omegaProposed!=2000)return false;
+ a.boostFlat=true;a.boostThreshold=.90;
+ for(double u:{.20,.80,.899999})
+  if(a.computeWnd(u,true)!=12400 || trace.omegaProposed!=2000 || c.lastExtra!=1500)return false;
+ for(double u:{.90,.92,.95})
+  if(a.computeWnd(u,true)!=10900 || trace.omegaProposed!=0 || c.lastExtra!=0)return false;
+ return s.additiveIncrease==500;
+}
+static_assert(boostAblation(),"Steeper taper keeps cap and flat gain stops strictly at the gate");
 constexpr bool boostAndRestore(){
  State s;Connection c;MpOrbOmega a; a.state=&s;a.conn=&c;
  // The boost is capped at 10% of the 20,000-byte fair window.
