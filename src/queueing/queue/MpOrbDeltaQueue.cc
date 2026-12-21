@@ -20,7 +20,6 @@ void MpOrbDeltaQueue::initialize(int stage)
         return;
     deltaIntervalOverride = par("deltaShuffleInterval");
     deltaShuffleFraction = par("deltaShuffleFraction");
-    deltaGrantStarters = par("deltaGrantStarters");
     deltaShuffleThreshold = par("deltaShuffleThreshold");
     deltaRateFloor = par("deltaRateFloor").doubleValue() / 8;
     if (deltaIntervalOverride < SIMTIME_ZERO || !std::isfinite(deltaShuffleFraction) ||
@@ -84,9 +83,9 @@ void MpOrbDeltaQueue::processTelemetryExtension(const Ptr<tcp::TcpHeader>& tcpHe
     deltaShuffle.observe(mass, connectionRate, intTag.getConnId());
     // The PINT winner just wrote its local U and cleared the old grant.
     auto& sample = intTag.getIntDataForUpdate().front();
-    // OmegaStartup advertises immediately. Relay the last shared round even
-    // when utilisation is too low for a grant. A lone sender is not a peer.
-    if (selectedBottleneck && !deltaGrantStarters && intTag.getInitialPhase() && deltaShuffle.previousRoundShared)
+    // OmegaStartup reads the last shared round's mean rate. Relay it to starters
+    // even when utilisation is too low for a grant. A lone sender is not a peer.
+    if (selectedBottleneck && intTag.getInitialPhase() && deltaShuffle.previousRoundShared)
         sample.setPintMeanConnectionRate(deltaShuffle.previousMeanRate);
     if (selectedBottleneck && deltaShuffle.previousRoundShared &&
             sample.getPintUtilization() > deltaShuffleThreshold) {
@@ -94,10 +93,6 @@ void MpOrbDeltaQueue::processTelemetryExtension(const Ptr<tcp::TcpHeader>& tcpHe
         const double allowance = deltaShuffle.previousMass > 0 ?
                 deltaShuffleFraction * bandwidthBytesPerSecond / deltaShuffle.previousMass : 0;
         const double correction = delta::rateCorrection(mass, allowance, connectionRate, meanRate);
-        // Weighted OmegaStartup already rewards a rate deficit. Leave the positive budget
-        // available to other connections, but still issue negative grants.
-        if (!deltaGrantStarters && intTag.getInitialPhase() && correction > 0)
-            return;
         if (!std::isfinite(correction))
             throw cRuntimeError("Invalid Delta fairness feedback");
         static const simsignal_t windowTrace = registerSignal("mpOrbWindowUpdate");

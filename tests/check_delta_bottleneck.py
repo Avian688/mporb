@@ -48,8 +48,7 @@ struct Record {
 source+='constexpr bool selected(bool hasBottleneckRecord,double decodedUtilization,double localFairShare,double currentFairShare,Record intData){return '+condition+';}\n'
 source+=f'''
 void apply(Record& sample, delta::LinkShuffle& deltaShuffle, bool selectedBottleneck, bool enabled,
-           double mass, double u = .8, double connectionRate = 20, double deltaShuffleThreshold = .75,
-           bool deltaGrantStarters = false) {{
+           double mass, double u = .8, double connectionRate = 20, double deltaShuffleThreshold = .75) {{
     sample.u=u;
     auto& intData=sample;
     auto& intTag=sample;
@@ -75,22 +74,24 @@ bool checks(){
  t.startup=true;
  apply(t,link,true,true,1,.5);
  if(t.mean!=40 || t.grant!=0)return false;
- apply(t,link,true,true,1,.98);
- if(t.mean!=40 || t.grant!=0 || link.remainingPositiveRate!=5)return false;
+ // Starters take part in Delta like any other subflow: both signs, from the shared budget.
+ auto starter=link;
+ apply(t,starter,true,true,1,.98);
+ if(t.mean!=40 || delta::decodeGrant(t.grant)!=1.25 || starter.remainingPositiveRate!=3.75)return false;
  apply(t,link,false,true,1,.99);
  if(t.mean!=40)return false;
  apply(t,link,true,true,1,.98,80);
  if(t.mean!=40 || delta::decodeGrant(t.grant)!=-2.5)return false;
  apply(t,link,true,false,1);
  if(t.mean!=0 || t.grant!=0)return false;
- // OmegaPlus uses the shared budget directly and never needs the mean on the ACK.
+ // At the OmegaPlus gate a starter gets a grant of either sign only above U = 0.90.
  auto plus=link;
- apply(t,plus,true,true,1,.90,20,.90,true);
- if(t.mean!=0 || t.grant!=0)return false;
- apply(t,plus,true,true,1,.91,20,.90,true);
- if(t.mean!=0 || delta::decodeGrant(t.grant)!=1.25 || plus.remainingPositiveRate!=3.75)return false;
- apply(t,plus,true,true,1,.99,80,.90,true);
- if(t.mean!=0 || delta::decodeGrant(t.grant)!=-2.5)return false;
+ apply(t,plus,true,true,1,.90,20,.90);
+ if(t.mean!=40 || t.grant!=0)return false;
+ apply(t,plus,true,true,1,.91,20,.90);
+ if(t.mean!=40 || delta::decodeGrant(t.grant)!=1.25 || plus.remainingPositiveRate!=3.75)return false;
+ apply(t,plus,true,true,1,.99,80,.90);
+ if(t.mean!=40 || delta::decodeGrant(t.grant)!=-2.5)return false;
  t.startup=false;
  apply(t,link,true,true,1,.75);
  if(t.grant!=0 || link.remainingPositiveRate!=5)return false;
