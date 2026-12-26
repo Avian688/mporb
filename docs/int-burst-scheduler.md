@@ -28,6 +28,7 @@ message and queue support remain in orbtcp because the queues process both forma
 | `defaultCwnd` | Same score among paths with unsent allowance | Unsent cwnd allowance and remaining write memory; one-segment starvation turn |
 | `intInformed` (MpORB) | Lowest forward delay + prospective burst drain time | Same unsent allowance and write memory as defaultCwnd; one-segment starvation turn |
 | `utilizationAware` (MpORB) | `defaultCwnd` selection with a per-segment redirect from reported `U >= 0.95` to an eligible path reporting `U < 0.95` | Same admission as `defaultCwnd`. Among eligible alternatives, prefer the lowest queued-memory drain time. |
+| `earliestArrival` (MpORB) | Path that delivers the segment first, from its window, pacing, RTT and INT queueing delay. `defaultCwnd` selection when the send buffer runs full | Each path keeps queued what it sends until the next ACK is due, and at least what it sends within 5 ms. Faster busy paths first queue what they deliver sooner. |
 | `lowestRtt` | Lowest RTT among eligible paths | Existing per-segment admission |
 | `directPull` | Subflows request data when able to send | Existing pull admission; no central path ranking |
 
@@ -44,6 +45,22 @@ selection and diagnostics reuse that result. Meta recovery uses the inherited
 write-memory admission check.
 `tests/check_int_scheduler.py` constant-evaluates the production calculation
 with transport stubs; it does not run packet scheduling or the simulator.
+
+`mporb/MpOrbArrivalScheduler.cc` owns `earliestArrival`. It reduces head-of-line
+blocking by making segments arrive in order. The paths keep queued what their
+pacers release until the next ACK is due. So, as in Linux, it is enough to run it
+when an ACK or new data arrives, unless ACKs come late. A path with data out that
+delivers nothing for 1.5 RTT is skipped, and `MpOrbConnection` sends the data that
+only such paths hold again on the others, before new data.
+
+In-order delivery at full rate needs a send buffer of the total rate times the
+mean of the longest and the shortest RTT, plus the 5 ms or more that the paths
+keep queued. When it runs full, the earliest paths would take all of it and
+starve the others, so `defaultCwnd` shares it between the paths.
+
+The weak spot is a path that other traffic suddenly slows down. The data already
+queued there is stuck and holds back the rest, so bursts that fill a link cause
+more blocking than with `defaultCwnd`.
 
 ## Telemetry
 
@@ -129,6 +146,7 @@ Static policy checks:
 
 ```sh
 python3 samples/mporb/tests/check_int_scheduler.py
+python3 samples/mporb/tests/check_arrival_scheduler.py
 clang++ -std=c++17 -fsyntax-only samples/orbtcp/tests/PintSplitDelayTest.cc
 ```
 

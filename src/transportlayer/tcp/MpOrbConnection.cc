@@ -14,6 +14,7 @@
 //
 
 #include "MpOrbConnection.h"
+#include "MpOrbArrivalScheduler.h"
 #include "MpOrbIntScheduler.h"
 #include "MpOrbUtilizationScheduler.h"
 #include "inet/transportlayer/tcp/TcpSendQueue.h"
@@ -47,7 +48,37 @@ std::unique_ptr<MpTcpPacketScheduler> MpOrbConnection::createPacketScheduler(con
         return std::make_unique<MpOrbIntScheduler>(this);
     if (mode != nullptr && std::string(mode) == MpOrbUtilizationScheduler::MODE)
         return std::make_unique<MpOrbUtilizationScheduler>(this);
+    if (mode != nullptr && std::string(mode) == MpOrbArrivalScheduler::MODE) {
+        auto scheduler = std::make_unique<MpOrbArrivalScheduler>(this);
+        arrivalScheduler = scheduler.get();
+        return scheduler;
+    }
     return MpTcpConnection::createPacketScheduler(mode);
+}
+
+uint32_t MpOrbConnection::getSegment(uint32_t bytes)
+{
+    // Data that only silent paths hold goes out again before new data.
+    if (arrivalScheduler != nullptr && getPendingRecoveryBytes() == 0)
+        arrivalScheduler->findSilentData(recoveryDsn, recoveryEndDsn);
+    return MpTcpConnection::getSegment(bytes);
+}
+
+simtime_t MpOrbConnection::getMetaRexmitDelay() const
+{
+    const simtime_t silent = arrivalScheduler != nullptr ? arrivalScheduler->getNextSilentTime() : SIMTIME_MAX;
+    return silent < SIMTIME_MAX ? silent - simTime() : MpTcpConnection::getMetaRexmitDelay();
+}
+
+void MpOrbConnection::processMetaRexmitTimer()
+{
+    if (arrivalScheduler == nullptr) {
+        MpTcpConnection::processMetaRexmitTimer();
+        return;
+    }
+    // Only runs the scheduler, because getSegment() already offers the data of silent paths again.
+    packetScheduler->pushPendingData(state->snd_mss);
+    armMetaRexmitTimer(false);
 }
 
 void MpOrbConnection::process_OPEN_ACTIVE(TcpEventCode& event, TcpCommand *tcpCommand, cMessage *msg)

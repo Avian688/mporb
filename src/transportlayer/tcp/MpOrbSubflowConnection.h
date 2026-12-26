@@ -60,6 +60,7 @@ class MpOrbSubflowConnection : public SubflowConnection
     bool isDeltaGrantEcho() const;
     virtual bool getSchedulerForwardDelay(simtime_t& delay) const;
     std::optional<double> getSchedulerUtilization() const;
+    const std::map<uint32_t, DsnMapping>& getUnsentDsnMappings() const { return pendingDsnMapping; }
 };
 
 } // namespace tcp

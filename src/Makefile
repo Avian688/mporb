@@ -29,6 +29,7 @@ O = $(PROJECT_OUTPUT_DIR)/$(CONFIGNAME)/$(PROJECTRELATIVE_PATH)
 OBJS = \
     $O/queueing/queue/MpOrbDeltaQueue.o \
     $O/transportlayer/tcp/MpOrb.o \
+    $O/transportlayer/tcp/MpOrbArrivalScheduler.o \
     $O/transportlayer/tcp/MpOrbConnection.o \
     $O/transportlayer/tcp/MpOrbIntScheduler.o \
     $O/transportlayer/tcp/MpOrbSubflowConnection.o \

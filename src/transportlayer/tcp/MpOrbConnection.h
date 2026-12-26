@@ -21,16 +21,23 @@
 namespace inet {
 namespace tcp {
 
+class MpOrbArrivalScheduler;
+
 class MpOrbConnection : public MpTcpConnection
 {
   private:
     bool deltaAdmissionReached = false;
+    MpOrbArrivalScheduler *arrivalScheduler = nullptr; // set if it is the packet scheduler
 
   public:
     bool hasAcknowledgedDeltaPayload(uint32_t minimumBytes);
 
+    virtual uint32_t getSegment(uint32_t bytes) override;
+
   protected:
     virtual std::unique_ptr<MpTcpPacketScheduler> createPacketScheduler(const char *mode) override;
+    virtual simtime_t getMetaRexmitDelay() const override;
+    virtual void processMetaRexmitTimer() override;
 
     virtual void process_OPEN_ACTIVE(TcpEventCode& event, TcpCommand *tcpCommand, cMessage *msg) override;
     virtual void process_OPEN_PASSIVE(TcpEventCode& event, TcpCommand *tcpCommand, cMessage *msg) override;
